@@ -1,5 +1,6 @@
 package io.github.yukarikaname.openchromecast.ui.main
 
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -272,7 +273,10 @@ private fun AboutCard(state: ReceiverState, isTelevision: Boolean) {
         style = MaterialTheme.typography.titleMedium,
         fontSize = if (isTelevision) 24.sp else 20.sp,
       )
-      Text(state.deviceName, style = MaterialTheme.typography.bodyMedium)
+      Text(
+        state.deviceName.ifEmpty { "${Build.MODEL} (${stringResource(R.string.app_name)})" },
+        style = MaterialTheme.typography.bodyMedium,
+      )
       Text("Cast V2 over TLS, port ${state.port}", style = MaterialTheme.typography.bodySmall)
       Text("mDNS: _googlecast._tcp", style = MaterialTheme.typography.bodySmall)
     }
@@ -286,7 +290,7 @@ private fun AboutCard(state: ReceiverState, isTelevision: Boolean) {
 private fun ReceiverScreenPreview() {
   OpenChromecastTheme {
     ReceiverScreen(
-      state = ReceiverState(deviceName = "Pixel (OpenChromecast)", running = true),
+      state = ReceiverState(deviceName = "Pixel (OpenCast Receiver)", running = true),
       onRunningChange = {},
     )
   }

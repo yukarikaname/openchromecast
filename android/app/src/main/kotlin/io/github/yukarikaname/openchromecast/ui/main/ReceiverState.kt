@@ -1,6 +1,5 @@
 package io.github.yukarikaname.openchromecast.ui.main
 
-import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,7 +7,9 @@ import androidx.lifecycle.ViewModel
 
 /** What the status window knows. The cast itself lives in the service; this is the part a window shows. */
 data class ReceiverState(
-  val deviceName: String,
+  // Empty until the receiver says what it advertises: the name is the service's, and inventing one here
+  // meant the window kept the name the app had before it was renamed.
+  val deviceName: String = "",
   val port: Int = 8009,
   val running: Boolean = false,
   val cast: CastInfo? = null,
@@ -18,10 +19,7 @@ data class ReceiverState(
 data class CastInfo(val title: String, val app: String? = null)
 
 class ReceiverViewModel : ViewModel() {
-  var state by
-    mutableStateOf(
-      ReceiverState(deviceName = "${Build.MODEL} (OpenChromecast)")
-    )
+  var state by mutableStateOf(ReceiverState())
     private set
 
   fun setRunning(running: Boolean) {
