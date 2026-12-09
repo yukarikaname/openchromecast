@@ -1,0 +1,5 @@
+<resources>
+    <!-- Not "Chromecast": that is Google's trademark, and a store listing that looks official is rejected
+         before anybody reads the description. The package id and the protocol are unchanged. -->
+    <string name="app_name">OpenCast Receiver</string>
+</resources>

@@ -1,0 +1,34 @@
+package io.github.yukarikaname.openchromecast.ui.main
+
+import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+
+/** What the status window knows. The cast itself lives in the service; this is the part a window shows. */
+data class ReceiverState(
+  val deviceName: String,
+  val port: Int = 8009,
+  val running: Boolean = false,
+  val cast: CastInfo? = null,
+)
+
+/** The media a sender last asked for, as the window names it. */
+data class CastInfo(val title: String, val app: String? = null)
+
+class ReceiverViewModel : ViewModel() {
+  var state by
+    mutableStateOf(
+      ReceiverState(deviceName = "${Build.MODEL} (OpenChromecast)")
+    )
+    private set
+
+  fun setRunning(running: Boolean) {
+    state = state.copy(running = running, cast = if (running) state.cast else null)
+  }
+
+  fun setCast(cast: CastInfo?) {
+    state = state.copy(cast = cast)
+  }
+}

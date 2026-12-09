@@ -1,0 +1,1 @@
+把任意 Android 设备变成 Google Cast 接收端，没有 GMS 的盒子也能用。

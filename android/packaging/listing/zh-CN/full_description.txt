@@ -1,0 +1,20 @@
+OpenCast 接收器把一个 Android 设备变成投屏接收端：同一局域网里的手机能在投屏列表里看到它，
+像投给电视棒一样投过来。
+
+它是接收端，不是发送端。它按 Cast V2 协议在 8009 端口上提供 TLS 服务、用 mDNS 广播自己、
+完成设备认证握手，然后用设备自带的播放器播放发送方要求的内容。
+
+为什么需要它
+带 Chromecast built-in 的电视只接受“自带接收器”的应用投屏。这个应用接受任何发送方的媒体流
+——浏览器、命令行工具、没有 Cast 接收器的应用——而且能跑在根本没有 Chromecast 的硬件上，
+比如 Android TV 盒子和没有 Google 服务的手机。
+
+需要什么
+- 手机和设备在同一局域网；
+- 能不能播取决于设备的解码能力；需要 Widevine L1 的内容放不了，因为它不是认证设备；
+- 支持 Android TV 和桌面式窗口；窗口是状态页，不是遥控器。
+
+开源，MIT：https://github.com/yukarikaname/openchromecast
+
+本项目为独立开发，与 Google 无任何关联、未获其背书。
+Google Cast 与 Chromecast 是 Google LLC 的商标。

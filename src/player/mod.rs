@@ -1,6 +1,8 @@
 //! Player abstraction: a small actor that receives playback commands and
 //! publishes a status snapshot.
 
+#[cfg(target_os = "android")]
+pub mod android;
 pub mod mpv;
 pub mod vlc;
 

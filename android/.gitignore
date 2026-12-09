@@ -1,0 +1,22 @@
+# Gradle and the IDE's per-machine state.
+.gradle/
+build/
+# The shared object is built from the same crate: android/build-rust.sh writes it here.
+app/src/main/jniLibs/
+local.properties
+.idea/
+*.iml
+
+# The signing key is a secret: the upload keystore and its password stay out of the tree.
+keystore/
+keystore.properties
+
+# Build products and captures.
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Store-listing images are rendered per release from the icon generator and a running build; the text is
+# source, the pixels are not.
+packaging/*.png
+packaging/screenshots/

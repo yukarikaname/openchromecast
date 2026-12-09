@@ -9,6 +9,12 @@ categories = ["multimedia::streaming"]
 # Two binaries, and the receiver is the one `cargo run` means; the sniffer is a tool and needs --bin.
 default-run = "openchromecast"
 
+[lib]
+name = "openchromecast"
+path = "src/lib.rs"
+# The Android shell links the receiver as a shared object.
+crate-type = ["rlib", "cdylib"]
+
 [[bin]]
 name = "openchromecast"
 path = "src/main.rs"
@@ -22,7 +28,6 @@ anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 local-ip-address = "0.6"
 fs4 = "0.9"
-ico = "0.3"
 mdns-sd = "0.11"
 png = "0.17"
 prost = "0.13"
@@ -33,22 +38,31 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 rustls-pemfile = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-auto-launch = "0.5"
 tokio = { version = "1", features = ["full"] }
 tokio-rustls = "0.26"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
-tray-icon = "0.19"
 time = { version = "0.3", features = ["std"] }
 uuid = { version = "1", features = ["v4"] }
-winit = "0.30"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The tray icon uses libappindicator/GTK on Linux. winit does not initialize
 # GTK, so the tray needs its own thread that calls gtk::init() + gtk::main().
 gtk = "0.18"
 
-[build-dependencies]
-# Embeds assets/icon.ico into the Windows executable (taskbar/Explorer icon).
-# Locates rc.exe via vswhere (more reliable than winres on bare rustup+VS).
+# Embeds assets/icon.ico into the Windows executable (taskbar/Explorer icon). Locates rc.exe via vswhere,
+# more reliable than winres on bare rustup + VS. Windows only, so the other platforms stop warning that it
+# is unused.
+[target.'cfg(windows)'.build-dependencies]
 embed-resource = "2"
+
+# The window and the tray are the desktop's: the Android build is the library alone, and neither crate
+# knows what to do there.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+ico = "0.3"
+auto-launch = "0.5"
+tray-icon = "0.19"
+winit = "0.30"

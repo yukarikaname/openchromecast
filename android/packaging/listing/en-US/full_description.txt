@@ -1,0 +1,23 @@
+OpenCast Receiver turns an Android device into a Google Cast receiver: a phone on the same network
+finds it in the cast list and plays to it, the way it would play to a dongle.
+
+It is the receiver, not the sender. It speaks the Cast V2 protocol over TLS on port 8009, advertises
+itself over mDNS, answers the device-auth handshake, and plays what a sender loads with the device's
+own media stack.
+
+WHY IT EXISTS
+Televisions with Chromecast built in accept casts only from apps that ship their own receiver. This
+accepts a media stream from any sender - a browser, a command-line tool, an app with no Cast receiver
+of its own - and it runs on hardware that has no Chromecast built in at all, such as Android TV boxes
+and phones without Google services.
+
+WHAT IT NEEDS
+- The phone and the device must be on the same local network.
+- Playback is whatever the device's media stack can decode; content that needs Widevine L1 will not
+  play, because this is not a certified device.
+- Android TV and desktop-like windows are supported; the window is a status screen, not a remote.
+
+Open source, MIT: https://github.com/yukarikaname/openchromecast
+
+This is an independent project. It is not affiliated with, endorsed by, or sponsored by Google.
+Google Cast and Chromecast are trademarks of Google LLC.

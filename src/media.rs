@@ -36,10 +36,10 @@ pub async fn handle(
 
     // The Cast SDK keeps the last `sequenceNumber` it saw in a media status and
     // sends it back on its next request, so remember and echo it.
-    if let Some(n) = payload.get("sequenceNumber").and_then(|v| v.as_i64()) {
-        if let Some(s) = shared.state.lock().await.session.as_mut() {
-            s.sequence_number = Some(n);
-        }
+    if let Some(n) = payload.get("sequenceNumber").and_then(|v| v.as_i64())
+        && let Some(s) = shared.state.lock().await.session.as_mut()
+    {
+        s.sequence_number = Some(n);
     }
 
     match kind.as_str() {
