@@ -6,6 +6,8 @@ description = "Chromecast (Google Cast) receiver emulator written in Rust — 'o
 license = "MIT"
 keywords = ["chromecast", "google-cast", "cast", "receiver", "streaming"]
 categories = ["multimedia::streaming"]
+# Two binaries, and the receiver is the one `cargo run` means; the sniffer is a tool and needs --bin.
+default-run = "openchromecast"
 
 [[bin]]
 name = "openchromecast"
