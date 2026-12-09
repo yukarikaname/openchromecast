@@ -20,10 +20,10 @@
 //! RSA key for device auth, and generates a separate short-lived TLS cert.
 
 use anyhow::{Context, Result, bail};
+use getrandom::SysRng;
 use rsa::PrivateKey;
 use rsa::pkcs1v15::SigningKey;
 use rsa::pkcs8::{DecodePrivateKey, EncodePrivateKey, LineEnding};
-use getrandom::SysRng;
 use rsa::sha2::Sha256;
 use rsa::signature::{SignatureEncoding, Signer};
 use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};

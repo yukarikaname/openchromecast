@@ -9,6 +9,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod config;
+mod cover;
 mod crypto;
 mod mdns;
 mod media;
@@ -17,7 +18,6 @@ mod proto;
 mod receiver;
 mod server;
 mod state;
-mod cover;
 mod tray;
 mod youtube;
 
