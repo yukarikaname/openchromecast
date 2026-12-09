@@ -56,6 +56,11 @@ def main():
     parser.add_argument("--rollout", type=float, default=1.0, help="fraction of users, for inProgress")
     parser.add_argument("--dry-run", action="store_true", help="say what would be uploaded and stop")
     parser.add_argument(
+        "--check",
+        action="store_true",
+        help="only ask Play whether this package is reachable: the token, the invitation, the app entry",
+    )
+    parser.add_argument(
         "--listing",
         default=os.path.join(HERE, "packaging/listing"),
         help="store text per language; also where the images beside it are found",
@@ -68,6 +73,11 @@ def main():
     )
     args = parser.parse_args()
 
+    # A reachability check needs no bundle: it asks whether the app entry can be edited at all.
+    if args.check:
+        check(args.package, access_token())
+        return
+
     if not os.path.exists(args.bundle):
         sys.exit(f"publish: no bundle at {args.bundle}; run android/release.sh first")
     size = os.path.getsize(args.bundle)
@@ -78,20 +88,7 @@ def main():
     if args.dry_run:
         print("publish: dry run, nothing sent")
         return
-
-    credentials = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
-    if not credentials:
-        sys.exit("publish: set GOOGLE_APPLICATION_CREDENTIALS to the service account's JSON key")
-
-    try:
-        from google.auth.transport.requests import Request
-        from google.oauth2 import service_account
-    except ImportError:
-        sys.exit("publish: needs google-auth; run it as `uv run --with google-auth android/publish.py ...`")
-
-    account = service_account.Credentials.from_service_account_file(credentials, scopes=[SCOPE])
-    account.refresh(Request())
-    token = account.token
+    token = access_token()
     base = f"{API}/{args.package}"
 
     edit = call("POST", f"{base}/edits", token, {})
@@ -122,6 +119,41 @@ def main():
 
     call("POST", f"{base}/edits/{edit_id}:commit", token, {})
     print("publish: committed")
+
+
+def access_token():
+    """Mint a token for the Publisher API from the service account the environment names."""
+    credentials = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
+    if not credentials:
+        sys.exit("publish: set GOOGLE_APPLICATION_CREDENTIALS to the service account's JSON key")
+    try:
+        from google.auth.transport.requests import Request
+        from google.oauth2 import service_account
+    except ImportError:
+        sys.exit(
+            "publish: needs google-auth and requests; run it as "
+            "`uv run --with google-auth --with requests android/publish.py ...`"
+        )
+    account = service_account.Credentials.from_service_account_file(credentials, scopes=[SCOPE])
+    account.refresh(Request())
+    return account.token
+
+
+def check(package, token):
+    """Say whether the app entry can be edited at all - three separate doors, three different failures."""
+    try:
+        call("POST", f"{API}/{package}/edits", token, {})
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            sys.exit(
+                f"publish: {package} is not in the console yet, or the service account has not been invited "
+                "to it; either way there is nothing to publish to"
+            )
+        if error.code in (401, 403):
+            sys.exit(f"publish: the service account cannot publish to {package} (HTTP {error.code}); give it "
+                     "release permission in the console's Users and permissions")
+        raise
+    print(f"publish: {package} is reachable, the account may edit it")
 
 
 def upload_listing(base, edit_id, token, directory, package, television):

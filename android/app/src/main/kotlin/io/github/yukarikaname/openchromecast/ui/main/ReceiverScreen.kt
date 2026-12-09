@@ -80,6 +80,7 @@ fun ReceiverScreen(
   isTelevision: Boolean = false,
 ) {
   val links = LocalUriHandler.current
+  var sponsoring by remember { mutableStateOf(false) }
   Scaffold(
     modifier = modifier,
     topBar = {
@@ -92,6 +93,13 @@ fun ReceiverScreen(
           )
         },
         actions = {
+          IconButton(onClick = { sponsoring = true }) {
+            Icon(
+              painter = painterResource(R.drawable.ic_sponsor),
+              contentDescription = "Sponsor",
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
           IconButton(onClick = { links.openUri("https://github.com/yukarikaname/openchromecast") }) {
             Icon(
               painter = painterResource(R.drawable.ic_github),
@@ -103,6 +111,9 @@ fun ReceiverScreen(
       )
     },
   ) { inner ->
+    if (sponsoring) {
+      SponsorDialog(onDismiss = { sponsoring = false })
+    }
     BoxWithConstraints(
       Modifier.fillMaxSize().padding(inner).padding(horizontal = 16.dp, vertical = 8.dp)
     ) {

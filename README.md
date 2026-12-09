@@ -1,218 +1,143 @@
 # openchromecast
 
-**"openchromecast"** — a Chromecast (Google Cast) **receiver emulator** written in Rust.
-It makes a PC on your LAN pretend to be a Chromecast so that Cast senders can hand it a
-media URL, which it plays with [mpv](https://mpv.io/). (Stock Google apps additionally
-require real device credentials — see below.)
+A Chromecast (Google Cast) **receiver** in Rust: a device on your network that shows up in a phone's cast
+picker and plays what the phone hands it. It runs on a PC, playing through mpv or VLC, and on Android,
+playing through ExoPlayer, where it ships as **OpenCast Receiver**.
 
-## Relationship to Open Screen
-
-[Open Screen](https://chromium.googlesource.com/openscreen) is Google's reference Cast stack.
-Its `cast/standalone_receiver` is a **Cast Streaming** receiver (mirroring / remoting): it
-reconstructs the RTP/RTCP stream, decodes it and renders it locally. openchromecast is a
-**flinging** receiver instead: a sender hands it a `contentId` URL and this machine fetches and
-plays that URL with mpv/VLC. The two are complementary, not competing — the only overlap is the
-thin control channel (TLS framing, device auth, heartbeat, receiver namespace).
-
-| | Open Screen | openchromecast |
-|---|---|---|
-| Model | Mirroring / remoting (Cast Streaming) | Flinging (Cast V2 media receiver) |
-| TLS control port | 8010 (+ UDP 2344) | 8009 |
-| Media source | sender-encoded RTP/RTCP stream | a `contentId` URL handed to mpv/VLC |
-| Playback | decodes + renders the stream itself (SDL) | delegates to mpv/VLC |
-| Has | `…webrtc`, `…remoting`, `…setup`/`…discovery` | `…media`, `…youtube.mdx`, `SET_VOLUME`, `QUEUE_*` |
-| Does not have | flinging `…media` (`LOAD`/`PLAY`/`PAUSE`/`SEEK`) | `…webrtc`, RTP/RTCP, remoting, stream decode |
-
-Open Screen deliberately leaves flinging to closed-source APIs — its spec states that most
-`…media` messages are unsupported and that play/pause/seek are ignored. openchromecast implements
-exactly that flinging flow; it is **not** a reimplementation of the Streaming receiver.
+It is a *flinging* receiver: a sender sends a `contentId` URL and this fetches and plays that URL. Screen and
+tab mirroring is Cast Streaming, a different protocol with an RTP pipeline — [Open Screen](https://chromium.googlesource.com/openscreen)'s
+`standalone_receiver` does that. The only thing the two share is the control channel.
 
 ## Status
 
-| Area                                        | Status                  |
-|---------------------------------------------|-------------------------|
-| mDNS discovery (`_googlecast._tcp.local`)   | ✅ implemented           |
-| Cast V2 TLS transport + framing             | ✅ implemented           |
-| Device auth handshake (`...tp.deviceauth`)  | ✅ implemented (RSA, verified) |
-| Receiver control (`GET_STATUS`/`LAUNCH`/`STOP`/`SET_VOLUME`) | ✅ verified end-to-end |
-| Flinging media namespace (`LOAD`/`PLAY`/`PAUSE`/`SEEK`/`STOP`/`GET_STATUS`) | ✅ verified end-to-end |
-| Queue commands (`QUEUE_LOAD`/`INSERT`/`NEXT`/`PREV`/`UPDATE`) | 🔶 implemented, never used by a sender — see below |
-| YouTube namespace (`...youtube.mdx`)        | 🔶 minimal / WIP         |
-| Playing via mpv                             | ✅ implemented           |
-| Video casts (fullscreen player window)      | 🔶 implemented, **not verified** — see below |
-| Senders other than VLC for Android          | ❌ untested  |
-| Screen/tab mirroring (Cast Streaming)       | ❌ out of scope — use Open Screen |
-| Accepted by the *stock* Android YouTube app | ❌ blocked by certificate validation (see below) |
-
-> The full protocol path (discovery → status → launch → load → play/pause/seek → stop) has been
-> verified end-to-end against a real Cast SDK client (`pychromecast`) — see
-> `tools/test/pychromecast_probe.py`.
-
-### Sender compatibility, and video
-
-Everything in the table above was exercised with **VLC for Android** as the sender (plus
-`pychromecast` for the raw protocol). Two areas are implemented but effectively **untested**,
-and are called out here rather than left implied:
-
-| Sender / area | State |
+| Area | State |
 |---|---|
-| VLC for Android — audio | ✅ verified end-to-end |
-| VLC for Android — video | 🔶 implemented, never actually exercised (see below) |
+| mDNS discovery (`_googlecast._tcp.local`) | implemented |
+| Cast V2 TLS transport and framing | implemented |
+| Device auth handshake (`...tp.deviceauth`, RSA) | implemented, verified |
+| Receiver control (`GET_STATUS`/`LAUNCH`/`STOP`/`SET_VOLUME`) | verified end to end |
+| Flinging media (`LOAD`/`PLAY`/`PAUSE`/`SEEK`/`STOP`/`GET_STATUS`) | verified end to end |
+| Desktop playback (mpv, VLC) | verified |
+| Android playback (ExoPlayer) | audio verified; video needs a device |
+| Android app: window, foreground service, media session | verified on API 37 and android-36 TV emulators |
+| Android TV (leanback launcher, D-pad, auto-start) | verified on the android-36 TV emulator |
+| Queue commands (`QUEUE_*`) | implemented; no sender has ever sent one — see below |
+| YouTube namespace (`...youtube.mdx`) | minimal |
+| Stock Google apps (YouTube, Google Home) | rejected — see below |
+| Screen/tab mirroring | out of scope |
 
+The protocol path (discovery → status → launch → load → play/pause/seek → stop) is exercised against a real
+Cast SDK client by `tools/test/pychromecast_probe.py`.
 
-**Video is untested because no sender we have tried actually delivers a video track.** The
-receiver does implement it — for a `LOAD` whose media is video it unhides the player window
-and plays fullscreen, and it never opens a window for audio — but that path has never run
-end-to-end. VLC for Android 3.7.1 casts video with the stream chain
+### What is not verified
 
+- **Video on Android.** The emulator's decoder fails in `queueInputBuffer` for both VP9 and H.264, so the
+  player has never been given a video track there. Audio, status, seeking and the notification are verified.
+- **Desktop video** was implemented but no sender we tried actually delivered a video track: VLC for Android
+  casts through a `chromecast{no-video}` sout chain and labels everything `audio/x-matroska`.
+- **Queues.** The `QUEUE_*` handlers match Google's own sender SDK message shapes, and no tested sender ever
+  sent one — VLC sends only `LOAD`, `GET_STATUS` and `STOP`. Consecutive casts are chained into a queue so
+  next/previous can walk back through the session, which is a heuristic, not Cast semantics.
+- **DRM.** Playback is whatever the platform decodes. Content that needs a certified device (Widevine L1)
+  does not play.
+
+### Stock Google apps need a real device certificate
+
+Real Chromecasts carry a certificate from Google's Cast CA, and the Android Cast SDK checks the chain against
+anchors only Google has, so the unmodified YouTube app and Google Home reject this receiver at auth time.
+`--cert` / `--key` accept the credentials of a real device (see `docs/adb-testing.md`). Everything else in
+the protocol works with a self-signed certificate.
+
+## Build and run
+
+```bash
+cargo build --release
+
+# desktop, with mpv installed
+cargo run --release -- --friendly-name "Living Room TV"
+
+# protocol work, no player
+cargo run --release -- --player none -v
 ```
-sout chain=`chromecast{ip=<receiver>,port=8009,no-video}'
+
+| Option | Meaning |
+|---|---|
+| `--friendly-name` | name in the cast picker (mDNS `fn`) |
+| `--model` | advertised model (mDNS `md`) |
+| `--device-id` | advertised 128-bit id (mDNS `id`) |
+| `--port` | Cast V2 TLS port, default 8009 |
+| `--player` | `mpv` (default), `vlc`, or `none` |
+| `--mpv` / `--vlc` | player executable, auto-detected |
+| `--cert` / `--key` | credentials of a real device (PEM) |
+| `--no-tray` | headless, no tray icon |
+| `-v` / `-vv` | more logging |
+
+The desktop build has a tray icon: start with the system, and exit. On Windows a release build has no console
+window — redirect output to get logs.
+
+Prebuilt desktop artifacts are on the releases page: a Windows zip bundling a portable mpv, a macOS `.app`,
+and `.deb` / `.rpm` packages that declare mpv as a dependency.
+
+## The Android app
+
+The protocol half is the same crate, built as a `cdylib` that the service starts over JNI — a cast is not
+reimplemented per platform. What is Android's own: an activity and a foreground service, a Compose status
+window, an ExoPlayer behind the same command channel the desktop player speaks, and a `MediaSession` with a
+`MediaStyle` notification so the system's transport controls work.
+
+```bash
+android/build-rust.sh              # the NDK builds libopenchromecast.so for arm64 and x86_64
+cd android && ./gradlew :app:assembleDebug
+android/release.sh                 # debug APK, signed release APK, bundle; verifies the signature
 ```
 
-i.e. it strips the video track itself; its retry ("Transcoding video") then fails with
-`cannot create packetizer output (h264)`. Probing both URLs it ends up serving (with mpv's own
-`track-list`) shows a single AAC track and no video at all. Treat video playback as unverified
-until a sender that really sends video has been used.
+The app starts as a receiver when it is installed on a television (`FEATURE_LEANBACK`), turns its one control
+into a focusable button, and shows the state of what is playing. The same APK installs on a phone, where the
+receiver is a switch.
 
-The audio/video decision is also only as good as the sender's `contentType`, which cannot be
-trusted: VLC labels *every* Cast transcode `audio/x-matroska`, even for an `.mp4` video.
-Deciding from the tracks the player actually opened is the intended follow-up.
-
-### Playlists and queues
-
-The receiver implements the Cast queue commands (`QUEUE_LOAD`, `QUEUE_INSERT`, `QUEUE_UPDATE` —
-including its `currentItemId` and `jump` forms — `QUEUE_REMOVE`, `QUEUE_REORDER`, `QUEUE_NEXT`,
-`QUEUE_PREV`) and advertises next/previous in `supportedMediaCommands`. The shapes were checked
-against the string constants and decompiled payload builders of Google's own sender SDK
-(`play-services-cast`), so they match what a Google-based sender puts on the wire. In
-practice **no sender we have tested uses any of them**. Measured against VLC for Android, which
-only ever sends `LOAD`, `GET_STATUS` and `STOP`: not one of its `LOAD` messages carried
-`queueData` or `items`, and no `QUEUE_*` message was observed at all — zero, over the whole
-session.
-
-So the queue code path is **unverified against a real sender**. What the receiver does instead
-is build a queue out of *consecutive casts*: the first `LOAD` starts it and each later `LOAD` is
-appended, so next/previous can at least walk back through the tracks cast during the session.
-That is a heuristic, not Cast semantics — it cannot know the sender's real playlist, order or
-repeat mode. If a sender ever sends a real queue, the handling exists but has never run.
-
-### Stock Google apps need real device credentials
-
-Real Chromecasts carry a device certificate issued by Google's Cast CA, and the Android Cast SDK
-validates the whole chain against two trust anchors that only Google holds. A self-signed
-certificate cannot pass that, so the **unmodified Android YouTube app / Google Home** reject this
-receiver at auth time. Give it the credentials of a real device with `--cert` / `--key` to satisfy
-them (see `docs/adb-testing.md`). Everything else in the protocol is implemented and verified end
-to end with `pychromecast`.
+`android/publish.py` sends the bundle to Play: an edit, the bundle, the listing text from
+`android/packaging/`, a track, a commit. It needs a service account with release permission, and the app
+must exist in the console first. `android/packaging/README.md` says how the store images are rendered.
 
 ## Architecture
 
 ```
-                     LAN
-┌──────────────────────────────┐
-│  Cast sender                 │  mDNS browse "_googlecast._tcp.local"
-│       │                     │  ───────────────▶  PC
-│       │                     │
-│       ▼ TLS :8009            │
-│   Cast V2 (protobuf)         │  ┌──────────────────────────────────────┐
-│                              │  │ openchromecast                       │
-│  ── deviceauth challenge ──▶ │  │  mdns::advertise()                   │
-│  ◀── auth response ───────── │  │  server::run()  (TLS + framing)      │
-│  ── CONNECT / GET_STATUS ──▶ │  │    └─ receiver.rs (LAUNCH, status)   │
-│  ── LAUNCH "YouTube" ──────▶ │  │    └─ media.rs  (LOAD, play/pause)   │
-│  ── LOAD {contentId: url} ─▶ │  │    └─ youtube.rs (mdx namespace)     │
-│  ◀── MEDIA_STATUS (live) ─── │  │  player::mpv  ◀── json-ipc ──▶ mpv   │
-│                              │  └──────────────────────────────────────┘
-└──────────────────────────────┘
+   sender ── mDNS browse ──▶ _googlecast._tcp.local
+          ── TLS :8009 ────▶ deviceauth ─▶ CONNECT ─▶ LAUNCH ─▶ LOAD {contentId}
+                                                                     │
+                          MEDIA_STATUS (live) ◀── state ── player ◀───┘
+                                                          │
+                                    mpv / VLC (desktop) ──┴── ExoPlayer (Android)
 ```
 
-Key design points:
+- `src/server.rs` — rustls, 4-byte length-prefixed protobuf framing, namespace dispatch, reader/writer split
+  so background tasks push live updates.
+- `src/crypto.rs` — the RSA key and short-lived certificate, used for TLS and for the device-auth signature.
+- `src/receiver.rs`, `src/media.rs`, `src/youtube.rs` — namespace handlers.
+- `src/state.rs` — the one snapshot of what is playing; the window, the notification and the status replies
+  all read it.
+- `src/player/` — an actor per platform: `mpv.rs` and `vlc.rs` over JSON IPC, `android.rs` over a command
+  channel into Kotlin.
+- `src/android.rs` — the JNI surface the app calls.
+- `src/tray.rs` — the desktop tray icon, and the icon itself, drawn as distances so every size and platform
+  is the same shape.
 
-- `src/crypto.rs` — RSA 2048 signing key + short-lived TLS certificate; used both for TLS and for
-  the Cast device-auth signature (RSASSA-PKCS#1 v1.5 over `sender_nonce || peer_cert_der`).
-- `src/server.rs` — rustls TLS server, 4-byte-length-prefixed protobuf framing, namespace
-  dispatch, and a writer/reader task split so background tasks can push live updates.
-- `src/receiver.rs` / `src/media.rs` / `src/youtube.rs` — the Cast V2 namespace handlers.
-- `src/player/` — a small actor that drives mpv / VLC over JSON IPC and publishes a status snapshot.
-- `src/tray.rs` — system tray icon (Windows taskbar / macOS menu bar / Linux) with
-  **Start with system** and **Exit**; the receiver runs on a background tokio runtime.
+## Docs
 
-## Build
+- `docs/protocol.md` — namespaces, message flows, TXT records.
+- `docs/reverse-engineering.md` — what was reverse-engineered and what is still open.
+- `docs/adb-testing.md` — capturing real device traffic, extracting device credentials.
 
-```bash
-cargo build --release
-```
-
-## Run
-
-```bash
-# with mpv installed (Windows / macOS / Linux):
-cargo run --release -- --friendly-name "Living Room TV"
-
-# protocol testing without any player:
-cargo run --release -- --player none -v
-```
-
-Common options:
-
-| Option            | Meaning                                             |
-|-------------------|-----------------------------------------------------|
-| `--friendly-name` | name shown in the cast picker (mDNS `fn`)           |
-| `--model`         | advertised model, e.g. `Chromecast Ultra` (mDNS `md`) |
-| `--device-id`     | advertised device id (mDNS `id`, full 128-bit UUID) |
-| `--port`          | Cast V2 TLS port (default 8009)                     |
-| `--player`        | `mpv` (default), `vlc`, or `none`                   |
-| `--mpv <path>` / `--vlc <path>` | player executable (auto-detected) |
-| `--cert`/`--key`  | real device credentials (PEM)                       |
-| `--no-tray`       | headless mode (no system tray icon)                 |
-| `-v` / `-vv`      | more logging                                        |
-
-`RUST_LOG=debug openchromecast` also enables verbose logging.
-
-## System tray
-
-By default the app runs with a tray icon (Windows taskbar / macOS menu bar / Linux
-StatusNotifier) whose menu provides:
-
-- **Start with system** — toggles launch-at-login (Windows registry / macOS login item /
-  Linux autostart `.desktop`).
-- **Exit** — stops the receiver and quits.
-
-On Windows, **release builds show no console window** (GUI subsystem) — the app appears
-only in the tray. Debug builds keep a console; to capture logs from a release build,
-redirect output, e.g. `openchromecast.exe *> app.log`.
-
-Use `--no-tray` for headless/server use (CI, SSH, protocol testing).
-
-## Install
-
-Prebuilt artifacts are on the releases page: a self-contained Windows zip (it bundles a portable
-`mpv`, so nothing else has to be installed), a macOS `.app`, and `.deb` / `.rpm` packages for
-Debian/Ubuntu and Fedora/RHEL that declare `mpv` as a dependency.
-
-> The bundled `mpv` is GPL-licensed and ships as a separate component with its own license in the
-> archive; the app itself stays MIT.
-
-## Reverse engineering & testing with ADB
-
-- `docs/reverse-engineering.md` — how the protocol works, what was reverse-engineered, and the open questions.
-- `docs/adb-testing.md` — using ADB + tcpdump to capture real device traffic and dump device credentials.
-- `docs/protocol.md` — protocol reference (namespaces, message flows, TXT records).
-
-Quick passive capture with the bundled proxy (great for verifying the hand-written protobuf):
-
-```bash
-cargo run --bin cast-sniff -- --listen 0.0.0.0:8009 --target 192.168.1.50:8009 --out ./capture
-```
-
-### Not planned
-
-- **Screen/tab mirroring** — that is Cast Streaming; use Open Screen's receiver.
-- **An FFmpeg playback backend** — mpv/VLC already decode everything; delegating playback is
-  deliberate, not a stopgap.
-- **Full YouTube `mdx` namespace / HTTP `:8008` setup server** — both target the stock Google
-  apps, which the device-credential wall (above) blocks anyway.
+`cargo run --bin cast-sniff -- --listen 0.0.0.0:8009 --target 192.168.1.50:8009 --out ./capture` is a
+passive proxy for checking the hand-written protobuf against a real device.
 
 ## License
 
-MIT
+MIT. The bundled Windows mpv is GPL and ships as a separate component with its own license.
+
+## Sponsor
+
+The receiver stays MIT and free. If it earned a place on your network:
+
+    ETH 0x0280Edd67D8E6Bc74afC2a8F54c1F40390df6997
+    BTC bc1qg4l2p2zjqe9mzyfdwhh9zhnze0frmyxxx7a2vq

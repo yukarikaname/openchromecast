@@ -1,0 +1,7 @@
+# A scheme matters here. GitHub renders each custom entry as a link whose text is the entry, so a bare
+# address - or one with a decorative prefix like "Ξth:" - becomes a path on github.com and lands on a 404.
+# These are the real URIs for the same thing (EIP-681, BIP-21): the address stays readable in the button,
+# and a browser that knows the scheme hands it to a wallet instead of to github.com.
+custom:
+  - "ethereum:0x0280Edd67D8E6Bc74afC2a8F54c1F40390df6997"
+  - "bitcoin:bc1qg4l2p2zjqe9mzyfdwhh9zhnze0frmyxxx7a2vq"

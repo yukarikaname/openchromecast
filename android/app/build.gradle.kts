@@ -25,6 +25,10 @@ android {
     targetSdk = 37
     versionCode = 1
     versionName = "1.0"
+    // The receiver is only built for the two ABIs the NDK script cross-compiles. Without this the bundle
+    // still carries armeabi-v7a and x86, because a dependency ships them, and Play would hand a 32-bit device
+    // an APK whose libopenchromecast.so is not in it.
+    ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
   }
 
   signingConfigs {
