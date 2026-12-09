@@ -1,1 +1,1 @@
-Receive Google Cast media on any Android device, including boxes without Google services.
+Receive Google Cast on any Android, including boxes without Google services.
