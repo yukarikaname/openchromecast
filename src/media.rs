@@ -159,7 +159,9 @@ pub async fn handle(
                     _ => (false, false),
                 }
             };
-            info!("QUEUE_REMOVE ids={ids:?} (changed={changed}, playing_removed={playing_removed})");
+            info!(
+                "QUEUE_REMOVE ids={ids:?} (changed={changed}, playing_removed={playing_removed})"
+            );
             if changed && playing_removed {
                 play_queue_item(shared, true).await?;
             }
@@ -182,9 +184,7 @@ pub async fn handle(
                 match st.session.as_mut() {
                     Some(s) if s.queue.len() > 1 && order.len() == s.queue.len() => {
                         let mut seen = std::collections::HashSet::new();
-                        let valid = order
-                            .iter()
-                            .all(|i| *i < s.queue.len() && seen.insert(*i));
+                        let valid = order.iter().all(|i| *i < s.queue.len() && seen.insert(*i));
                         if valid {
                             let playing = s.queue.get(s.queue_index).cloned();
                             let old = std::mem::take(&mut s.queue);
@@ -264,6 +264,14 @@ async fn handle_load(
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
+    // A cast plays a stream from the network. `file:` or a bare path is the host's own disk, and a
+    // sender on the network does not get to name what this machine reads; `data:` is a payload wearing
+    // a URL. Refuse with an idle status the sender understands, not a connection left hanging.
+    if !playable(&content_id) {
+        warn!("refusing a content id that is not an http(s) url: {content_id:?}");
+        return respond_media_status_idle(tx, msg, shared, rid).await;
+    }
+
     let content_type = media
         .get("contentType")
         .and_then(|v| v.as_str())
@@ -292,7 +300,9 @@ async fn handle_load(
         .and_then(|i| i.get("url"))
         .and_then(|u| u.as_str())
     {
-        Some(url) => crate::cover::fetch(url).await.map(|p| p.to_string_lossy().to_string()),
+        Some(url) => crate::cover::fetch(url)
+            .await
+            .map(|p| p.to_string_lossy().to_string()),
         None => None,
     };
 
@@ -483,8 +493,7 @@ async fn respond_media_status(
     _media_session_id: u32,
 ) -> Result<()> {
     if let Some(status) = media_status(shared).await {
-        let mut payload =
-            json!({ "requestId": rid, "status": [status], "type": "MEDIA_STATUS" });
+        let mut payload = json!({ "requestId": rid, "status": [status], "type": "MEDIA_STATUS" });
         // Echo the request's `sequenceNumber` alongside `requestId`.
         if let Some(n) = shared
             .state
@@ -587,6 +596,11 @@ fn spawn_status_poller(tx: MessageSink, shared: Shared, session_id: String) {
 /// Build a `MediaInfo` from a Cast `media` object (if it has a contentId).
 fn media_info_from(media: &Value) -> Option<MediaInfo> {
     let content_id = media.get("contentId")?.as_str()?.to_string();
+    // A media item names a stream the receiver can open; anything else is not one.
+    if !playable(&content_id) {
+        return None;
+    }
+
     let content_type = media
         .get("contentType")
         .and_then(|v| v.as_str())
@@ -631,11 +645,9 @@ async fn play_queue_item(shared: &Shared, autoplay: bool) -> Result<()> {
             0.0,
             autoplay,
             item.content_type.starts_with("video"),
-        
-                None,
-            
-                None,
-            )
+            None,
+            None,
+        )
         .await?;
     Ok(())
 }
@@ -718,5 +730,43 @@ fn player_state_cast(state: PlayerState) -> &'static str {
         PlayerState::Loading | PlayerState::Buffering => "BUFFERING",
         PlayerState::Playing => "PLAYING",
         PlayerState::Paused => "PAUSED",
+    }
+}
+
+/// The schemes a sender may ask the receiver to open. `https` is rare on a local network but the protocol
+/// allows it; everything else - a local path, `file:`, `data:`, an option-looking string - is not a cast.
+fn playable(url: &str) -> bool {
+    let head = url.as_bytes();
+    head.get(..7)
+        .is_some_and(|h| h.eq_ignore_ascii_case(b"http://"))
+        || head
+            .get(..8)
+            .is_some_and(|h| h.eq_ignore_ascii_case(b"https://"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::playable;
+
+    #[test]
+    fn a_stream_from_the_network_is_playable() {
+        assert!(playable("http://192.168.1.7:8123/movie.mp4"));
+        assert!(playable("https://example.com/a.m3u8"));
+        assert!(playable("HTTP://EXAMPLE.COM/x"));
+    }
+
+    #[test]
+    fn anything_that_names_the_host_is_not() {
+        for url in [
+            "",
+            "/Users/me/movie.mp4",
+            "file:///etc/passwd",
+            "data:text/plain,hello",
+            "rtsp://camera.local/stream",
+            "--script=/tmp/evil.lua",
+            "https:/one-slash-too-few",
+        ] {
+            assert!(!playable(url), "{url} should not play");
+        }
     }
 }
