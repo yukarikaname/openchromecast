@@ -20,10 +20,10 @@
 //! RSA key for device auth, and generates a separate short-lived TLS cert.
 
 use anyhow::{Context, Result, bail};
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey;
 use rsa::pkcs1v15::SigningKey;
 use rsa::pkcs8::{DecodePrivateKey, EncodePrivateKey, LineEnding};
-use rsa::rand_core::OsRng;
+use getrandom::SysRng;
 use rsa::sha2::Sha256;
 use rsa::signature::{SignatureEncoding, Signer};
 use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
@@ -94,7 +94,7 @@ impl Identity {
 
         // Real Chromecast keys are RSA (PKCS#8 "PRIVATE KEY" or PKCS#1
         // "RSA PRIVATE KEY").
-        let key = RsaPrivateKey::from_pkcs8_pem(&key_pem)
+        let key = PrivateKey::from_pkcs8_pem(&key_pem)
             .or_else(|_| rsa::pkcs1::DecodeRsaPrivateKey::from_pkcs1_pem(&key_pem))
             .context("failed to parse device private key (expected RSA PKCS#8/PKCS#1 PEM)")?;
 
@@ -139,7 +139,7 @@ impl Identity {
 }
 
 fn rsa_signer(key_der: &[u8]) -> Result<SigningKey<Sha256>> {
-    let key = RsaPrivateKey::from_pkcs8_der(key_der).context("failed to import RSA key")?;
+    let key = PrivateKey::from_pkcs8_der(key_der).context("failed to import RSA key")?;
     Ok(SigningKey::new(key))
 }
 
@@ -148,7 +148,7 @@ fn rsa_signer(key_der: &[u8]) -> Result<SigningKey<Sha256>> {
 fn generate_rsa_cert_short_lived(cn: &str) -> Result<(Vec<u8>, Vec<u8>)> {
     // rcgen's ring backend cannot generate RSA keys, so generate the key with
     // the pure-Rust `rsa` crate and import it for certificate building.
-    let key = RsaPrivateKey::new(&mut OsRng, 2048).context("failed to generate RSA key")?;
+    let key = PrivateKey::new(&mut SysRng, 2048).context("failed to generate RSA key")?;
     let key_der = key.to_pkcs8_der()?.as_bytes().to_vec();
     let key_pem = key.to_pkcs8_pem(LineEnding::LF)?;
     let key_pair =

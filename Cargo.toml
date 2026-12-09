@@ -25,7 +25,8 @@ mdns-sd = "0.11"
 png = "0.17"
 prost = "0.13"
 rcgen = "0.13"
-rsa = { version = "0.9", features = ["pem", "sha2", "getrandom"] }
+rsa = { version = "0.10", features = ["pkcs1v15", "getrandom"] }
+getrandom = "0.4"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustls-pemfile = "2"
 serde = { version = "1", features = ["derive"] }
