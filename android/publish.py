@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -41,8 +42,10 @@ def call(method, url, token, body=None, data=None, content_type="application/jso
             raw = response.read()
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as error:
-        # Play's own message says which field it did not like; a wrapped one does not.
-        print(error.read().decode("utf-8", "replace"), file=sys.stderr)
+        # Play's own message says which field it did not like; a wrapped one does not, and an empty body is
+        # the back end saying nothing at all - which is still worth printing, with the code.
+        detail = error.read().decode("utf-8", "replace").strip()
+        print(detail or f"HTTP {error.code} {error.reason} on {url}", file=sys.stderr)
         raise
 
 
@@ -117,7 +120,17 @@ def main():
     call("PUT", f"{base}/edits/{edit_id}/tracks/{args.track}", token, {"releases": [release]})
     print(f"publish: assigned to {args.track}")
 
-    call("POST", f"{base}/edits/{edit_id}:commit", token, {})
+    # The commit is the one call that must land: everything before it is an edit nobody sees. A dropped
+    # connection here costs an entire re-upload, so it is retried rather than reported.
+    for attempt in range(3):
+        try:
+            call("POST", f"{base}/edits/{edit_id}:commit", token, {})
+            break
+        except urllib.error.URLError as error:
+            if attempt == 2:
+                raise
+            print(f"publish: commit did not answer ({error}); retrying", file=sys.stderr)
+            time.sleep(10)
     print("publish: committed")
 
 
