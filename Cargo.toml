@@ -64,5 +64,7 @@ jni = "0.21"
 [target.'cfg(not(target_os = "android"))'.dependencies]
 ico = "0.3"
 auto-launch = "0.5"
+dirs = "7"
+tinyfiledialogs = "3.9.1"
 tray-icon = "0.19"
 winit = "0.30"

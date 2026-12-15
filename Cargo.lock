@@ -721,6 +721,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "dirs"
+version = "7.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d57d423b3c82e89b9a24ca3091fee61f456a26edbd28d26c65906f4bc1dcd8f"
+dependencies = [
+ "dirs-sys 0.5.0",
+]
+
+[[package]]
 name = "dirs-sys"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2039,6 +2048,7 @@ dependencies = [
  "anyhow",
  "auto-launch",
  "clap",
+ "dirs 7.0.0",
  "embed-resource",
  "fs4",
  "getrandom 0.4.3",
@@ -2056,6 +2066,7 @@ dependencies = [
  "serde",
  "serde_json",
  "time",
+ "tinyfiledialogs",
  "tokio",
  "tokio-rustls",
  "tracing",
@@ -3013,6 +3024,16 @@ dependencies = [
  "arrayref",
  "bytemuck",
  "strict-num",
+]
+
+[[package]]
+name = "tinyfiledialogs"
+version = "3.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e25fa0bc43a6566e2cc6d7ac96df3fa5a57beba34445bead1b368ba8fe9ca568"
+dependencies = [
+ "cc",
+ "libc",
 ]
 
 [[package]]

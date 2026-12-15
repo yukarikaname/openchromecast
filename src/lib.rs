@@ -259,7 +259,7 @@ fn resolve_mpv_path(explicit: &str) -> String {
 /// The *computer name*, not the DNS host name: `Yukari's MacBook Pro` is what the person in front of it
 /// recognises, and `yukaris-macbook-pro.local` is what nobody does. Each platform keeps its own answer and
 /// none of them is `gethostname`.
-fn computer_name() -> String {
+pub fn computer_name() -> String {
     #[cfg(target_os = "macos")]
     if let Ok(out) = std::process::Command::new("scutil")
         .args(["--get", "ComputerName"])

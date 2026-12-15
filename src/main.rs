@@ -2,6 +2,8 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod icon;
+mod settings;
 mod tray;
 
 use anyhow::Result;
@@ -11,7 +13,9 @@ use tokio::sync::Notify;
 use openchromecast::{acquire_single_instance_lock, config, init_tracing, run_receiver};
 
 fn main() -> Result<()> {
-    let cli = config::parse();
+    let mut cli = config::parse();
+    let name_editable = cli.friendly_name.is_none();
+    settings::apply_saved_name(&mut cli);
     init_tracing(&cli);
     if let Some(path) = &cli.dump_icon {
         // Packaging helper: render the app icon to a PNG and exit (no GUI).
@@ -35,6 +39,6 @@ fn main() -> Result<()> {
         let rt = tokio::runtime::Runtime::new()?;
         rt.block_on(run_receiver(cli, Arc::new(Notify::new())))
     } else {
-        tray::run(cli)
+        tray::run(cli, name_editable)
     }
 }
