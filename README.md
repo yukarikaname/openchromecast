@@ -1,5 +1,8 @@
 # OpenChromecast
 
+[![CI](https://github.com/yukarikaname/openchromecast/actions/workflows/ci.yml/badge.svg)](https://github.com/yukarikaname/openchromecast/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/yukarikaname/openchromecast?display_name=tag)](https://github.com/yukarikaname/openchromecast/releases/latest)
+
 A free, MIT-licensed **Google Cast receiver** for Windows, macOS, Linux and Android. A phone or another sender
 flings a media URL to the receiver, which plays it with mpv, VLC or ExoPlayer.
 

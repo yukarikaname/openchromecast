@@ -1,6 +1,6 @@
 [package]
 name = "openchromecast"
-version = "1.0.5"
+version = "1.1.0"
 edition = "2024"
 description = "Chromecast (Google Cast) receiver emulator written in Rust — 'openchromecast'"
 license = "MIT"
