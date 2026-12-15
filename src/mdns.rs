@@ -6,16 +6,35 @@
 
 use anyhow::{Context, Result};
 use mdns_sd::{ServiceDaemon, ServiceInfo};
+use std::time::Duration;
 use tracing::info;
 
 /// Register `_googlecast._tcp.local` and return the daemon (keep it alive!).
+pub struct Advertisement {
+    daemon: ServiceDaemon,
+    fullname: String,
+}
+
+impl Drop for Advertisement {
+    fn drop(&mut self) {
+        // Dropping ServiceDaemon alone leaves the old name in sender caches until its TTL expires.
+        // Say goodbye first, then stop the daemon; a rename must not leave two receivers behind.
+        if let Ok(status) = self.daemon.unregister(&self.fullname) {
+            let _ = status.recv_timeout(Duration::from_secs(1));
+        }
+        if let Ok(status) = self.daemon.shutdown() {
+            let _ = status.recv_timeout(Duration::from_secs(1));
+        }
+    }
+}
+
 pub fn advertise(
     friendly_name: &str,
     model: &str,
     device_id: &str,
     port: u16,
     capabilities: u32,
-) -> Result<ServiceDaemon> {
+) -> Result<Advertisement> {
     let daemon = ServiceDaemon::new().context("failed to start mDNS daemon")?;
 
     let host_name = format!("{}.local.", sanitize_host(friendly_name));
@@ -44,12 +63,13 @@ pub fn advertise(
     )
     .context("failed to build mDNS service info")?;
 
+    let fullname = service.get_fullname().to_string();
     daemon
         .register(service)
         .context("failed to register mDNS service")?;
 
     info!("advertising _googlecast._tcp.local '{friendly_name}' ({model}) at {ip}:{port}");
-    Ok(daemon)
+    Ok(Advertisement { daemon, fullname })
 }
 
 fn sanitize_host(name: &str) -> String {
