@@ -12,6 +12,7 @@ data class ReceiverState(
   val deviceName: String = "",
   val port: Int = 8009,
   val running: Boolean = false,
+  val startWithOs: Boolean = false,
   val cast: CastInfo? = null,
 )
 
@@ -24,6 +25,14 @@ class ReceiverViewModel : ViewModel() {
 
   fun setRunning(running: Boolean) {
     state = state.copy(running = running, cast = if (running) state.cast else null)
+  }
+
+  fun setDeviceName(name: String) {
+    state = state.copy(deviceName = name)
+  }
+
+  fun setStartWithOs(enabled: Boolean) {
+    state = state.copy(startWithOs = enabled)
   }
 
   fun setCast(cast: CastInfo?) {

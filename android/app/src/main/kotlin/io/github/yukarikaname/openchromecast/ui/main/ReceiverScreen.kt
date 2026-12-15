@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,9 +31,11 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +80,8 @@ private val TwoPaneWidth = 600.dp
 fun ReceiverScreen(
   state: ReceiverState,
   onRunningChange: (Boolean) -> Unit,
+  onStartWithOsChange: (Boolean) -> Unit,
+  onDeviceNameChange: (String) -> Unit,
   modifier: Modifier = Modifier,
   isTelevision: Boolean = false,
 ) {
@@ -126,9 +131,10 @@ fun ReceiverScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
           ) {
             StatusCard(state, onRunningChange, isTelevision)
+            StartWithOsCard(state.startWithOs, onStartWithOsChange, isTelevision)
             CastCard(state.cast, isTelevision)
           }
-          Column(Modifier.weight(1f).verticalScroll(scroll)) { AboutCard(state, isTelevision) }
+          Column(Modifier.weight(1f).verticalScroll(scroll)) { AboutCard(state, isTelevision, onDeviceNameChange) }
         }
       } else {
         Column(
@@ -136,8 +142,9 @@ fun ReceiverScreen(
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
           StatusCard(state, onRunningChange, isTelevision)
+          StartWithOsCard(state.startWithOs, onStartWithOsChange, isTelevision)
           CastCard(state.cast, isTelevision)
-          AboutCard(state, isTelevision)
+          AboutCard(state, isTelevision, onDeviceNameChange)
         }
       }
     }
@@ -231,6 +238,35 @@ private fun StatusCard(
 }
 
 @Composable
+private fun StartWithOsCard(
+  enabled: Boolean,
+  onChange: (Boolean) -> Unit,
+  isTelevision: Boolean,
+) {
+  Card(Modifier.fillMaxWidth()) {
+    Row(
+      Modifier.fillMaxWidth().padding(if (isTelevision) 24.dp else 16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Column(Modifier.weight(1f)) {
+        Text(
+          "Start with OS",
+          style = MaterialTheme.typography.titleMedium,
+          fontSize = if (isTelevision) 24.sp else 20.sp,
+        )
+        Text(
+          "Start the receiver when this device boots",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      Switch(checked = enabled, onCheckedChange = onChange)
+    }
+  }
+}
+
+@Composable
 private fun CastCard(cast: CastInfo?, isTelevision: Boolean) {
   Card(Modifier.fillMaxWidth()) {
     Column(Modifier.fillMaxWidth().padding(if (isTelevision) 24.dp else 16.dp)) {
@@ -262,17 +298,29 @@ private fun CastCard(cast: CastInfo?, isTelevision: Boolean) {
 }
 
 @Composable
-private fun AboutCard(state: ReceiverState, isTelevision: Boolean) {
+private fun AboutCard(
+  state: ReceiverState,
+  isTelevision: Boolean,
+  onDeviceNameChange: (String) -> Unit,
+) {
+  var renaming by remember { mutableStateOf(false) }
   Card(Modifier.fillMaxWidth()) {
     Column(
       Modifier.fillMaxWidth().padding(if (isTelevision) 24.dp else 16.dp),
       verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-      Text(
-        "This device",
-        style = MaterialTheme.typography.titleMedium,
-        fontSize = if (isTelevision) 24.sp else 20.sp,
-      )
+      Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          "This device",
+          style = MaterialTheme.typography.titleMedium,
+          fontSize = if (isTelevision) 24.sp else 20.sp,
+        )
+        TextButton(onClick = { renaming = true }) { Text("Rename") }
+      }
       Text(
         state.deviceName.ifEmpty { "${Build.MODEL} (${stringResource(R.string.app_name)})" },
         style = MaterialTheme.typography.bodyMedium,
@@ -281,6 +329,37 @@ private fun AboutCard(state: ReceiverState, isTelevision: Boolean) {
       Text("mDNS: _googlecast._tcp", style = MaterialTheme.typography.bodySmall)
     }
   }
+  if (renaming) {
+    DeviceNameDialog(
+      initialName = state.deviceName,
+      onDismiss = { renaming = false },
+      onSave = {
+        onDeviceNameChange(it)
+        renaming = false
+      },
+    )
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeviceNameDialog(initialName: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+  var name by remember(initialName) { mutableStateOf(initialName) }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Receiver name") },
+    text = {
+      OutlinedTextField(
+        value = name,
+        onValueChange = { if (it.length <= 64) name = it },
+        singleLine = true,
+        label = { Text("Shown in the Cast picker") },
+        supportingText = { Text("Leave empty to use the device model") },
+      )
+    },
+    confirmButton = { TextButton(onClick = { onSave(name) }) { Text("Save") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+  )
 }
 
 @Preview(name = "Phone", device = Devices.PHONE, showBackground = true)
@@ -292,6 +371,8 @@ private fun ReceiverScreenPreview() {
     ReceiverScreen(
       state = ReceiverState(deviceName = "Pixel (OpenCast Receiver)", running = true),
       onRunningChange = {},
+      onStartWithOsChange = {},
+      onDeviceNameChange = {},
     )
   }
 }

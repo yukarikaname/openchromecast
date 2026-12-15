@@ -6,6 +6,7 @@ import android.os.Looper
 import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -41,6 +42,10 @@ class ReceiverPlayer(private val context: Context) {
   private val now = MutableStateFlow<NowPlaying?>(null)
   private var title: String? = null
   private var lastLogged: String? = null
+  private val progressReporter =
+    object : Runnable {
+      override fun run() = report()
+    }
 
   /** Whether the window should show a picture rather than the status cards. */
   val video: StateFlow<Boolean> = hasVideo
@@ -61,7 +66,12 @@ class ReceiverPlayer(private val context: Context) {
       Log.i(Tag, "load $spec")
       val json = JSONObject(spec)
       title = json.optString("title").ifEmpty { null }
-      player.setMediaItem(MediaItem.fromUri(json.getString("url")))
+      val item =
+        MediaItem.Builder()
+          .setUri(json.getString("url"))
+          .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
+          .build()
+      player.setMediaItem(item)
       player.prepare()
       player.seekTo((json.optDouble("position", 0.0) * 1000).toLong())
       player.playWhenReady = json.optBoolean("autoplay", true)
@@ -100,7 +110,11 @@ class ReceiverPlayer(private val context: Context) {
 
   fun unbind(view: PlayerView) = onMain { if (view.player === player) view.player = null }
 
-  fun release() = onMain { player.release() }
+  fun release() =
+    onMain {
+      main.removeCallbacks(progressReporter)
+      player.release()
+    }
 
   private val listener =
     object : Player.Listener {
@@ -157,10 +171,15 @@ class ReceiverPlayer(private val context: Context) {
         .put("muted", player.volume == 0f)
         .put("error", player.playerError != null)
     nativeStatus(json.toString())
+    // Cast senders estimate between status packets, but Android otherwise reports a new position only
+    // when the player changes state. One packet a second also resynchronises their estimated seek bar.
+    main.removeCallbacks(progressReporter)
+    if (player.isPlaying) main.postDelayed(progressReporter, ProgressIntervalMs)
   }
 
   private companion object {
     const val Tag = "OpenChromecast"
+    const val ProgressIntervalMs = 1000L
     @JvmStatic external fun nativeStatus(status: String)
   }
 }

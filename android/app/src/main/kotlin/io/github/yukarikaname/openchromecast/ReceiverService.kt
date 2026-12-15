@@ -8,14 +8,18 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
-import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 
 /**
@@ -45,7 +49,12 @@ class ReceiverService : Service() {
     mediaSession = MediaSession.Builder(this, player.exoPlayer).build()
     val channel = NotificationChannel(Channel, "Receiver", NotificationManager.IMPORTANCE_LOW)
     getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-    scope.launch { player.nowPlaying.collect { update(it) } }
+    scope.launch {
+      // The session redraws its own progress; only a real notification change needs a notification post.
+      player.nowPlaying
+        .distinctUntilChangedBy { Triple(it?.title, it?.state, it?.duration) }
+        .collect { update(it) }
+    }
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -66,57 +75,81 @@ class ReceiverService : Service() {
           acquire()
         }
 
-    running = nativeStart(Port, "${Build.MODEL} (${getString(R.string.app_name)})", player)
-    startForeground(NotificationId, notification(player.nowPlaying.value))
+    running = nativeStart(Port, ReceiverPreferences(application).receiverName(), player)
+    runningState.value = running
+    // Android 15 forbids launching a mediaPlayback service from BOOT_COMPLETED. Advertising is a
+    // connectedDevice service; update() adds mediaPlayback only when a sender supplies media.
+    ServiceCompat.startForeground(
+      this,
+      NotificationId,
+      notification(player.nowPlaying.value),
+      ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+    )
     return START_STICKY
   }
 
   /** A report from the player: the notification follows it. */
   private fun update(now: ReceiverPlayer.NowPlaying?) {
     if (!running) return
-    getSystemService(NotificationManager::class.java).notify(NotificationId, notification(now))
+    val hasMedia = now != null && now.state != "IDLE" && now.state != "ENDED"
+    if (hasMedia) {
+      val type =
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+          ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+      ServiceCompat.startForeground(this, NotificationId, notification(now), type)
+    } else {
+      // Types accumulate until the service stops; a later startForeground cannot remove mediaPlayback.
+      getSystemService(NotificationManager::class.java).notify(NotificationId, notification(now))
+    }
   }
 
+  @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
   private fun notification(now: ReceiverPlayer.NowPlaying?): Notification {
-    val playing = now?.state == "PLAYING"
-    val toggle =
-      PendingIntent.getService(
-        this,
-        0,
-        Intent(this, ReceiverService::class.java).setAction(ActionToggle),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-      )
-    // MediaStyle plus the session token is what makes the shade and the lock screen treat this as a media
-    // notification, with the system's own transport controls, instead of a plain message.
-    val style =
-      Notification.MediaStyle()
-        .setMediaSession(mediaSession?.platformToken)
-        .setShowActionsInCompactView(0)
     val line =
       when {
         now?.title == null -> "Advertising on the network, port $Port"
         now.state == "PAUSED" -> "Paused: ${now.title}"
         now.state == "BUFFERING" -> "Loading: ${now.title}"
         now.state == "PLAYING" -> "Playing: ${now.title}"
+        now.state == "ENDED" -> "Finished: ${now.title}"
         else -> now.title
       }
-    return Notification.Builder(this, Channel)
-      .setContentTitle(getString(R.string.app_name))
-      .setContentText(line)
-      .setSmallIcon(android.R.drawable.stat_sys_upload_done)
-      .setOngoing(true)
-      .setStyle(style)
-      .addAction(
-        if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-        if (playing) "Pause" else "Play",
-        toggle,
-      )
-      .build()
+    val builder =
+      Notification.Builder(this, Channel)
+        .setContentTitle(getString(R.string.app_name))
+        .setContentText(line)
+        .setSmallIcon(android.R.drawable.stat_sys_upload_done)
+        .setOngoing(true)
+    val hasMedia = now != null && now.state != "IDLE" && now.state != "ENDED"
+    if (hasMedia) {
+      val playing = now.state == "PLAYING"
+      val toggle =
+        PendingIntent.getService(
+          this,
+          0,
+          Intent(this, ReceiverService::class.java).setAction(ActionToggle),
+          PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+      // MediaStyle plus the session token gives an active cast the system's transport controls and seek bar.
+      builder
+        .setStyle(
+          Notification.MediaStyle()
+            .setMediaSession(mediaSession?.platformToken)
+            .setShowActionsInCompactView(0)
+        )
+        .addAction(
+          if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+          if (playing) "Pause" else "Play",
+          toggle,
+        )
+    }
+    return builder.build()
   }
 
   override fun onDestroy() {
     if (running) nativeStop()
     running = false
+    runningState.value = false
     player.stop()
     mediaSession?.release()
     mediaSession = null
@@ -128,11 +161,15 @@ class ReceiverService : Service() {
 
   override fun onBind(intent: Intent?): IBinder? = null
 
-  private companion object {
-    const val Channel = "receiver"
-    const val NotificationId = 1
-    const val Port = 8009
-    const val ActionToggle = "io.github.yukarikaname.openchromecast.TOGGLE"
+  companion object {
+    /** What an Activity observes after BOOT_COMPLETED started the service without it. */
+    private val runningState = MutableStateFlow(false)
+    val active: StateFlow<Boolean> = runningState.asStateFlow()
+
+    private const val Channel = "receiver"
+    private const val NotificationId = 1
+    private const val Port = 8009
+    private const val ActionToggle = "io.github.yukarikaname.openchromecast.TOGGLE"
 
     /** Start the receiver; true when it is up (idempotent, the system may start us twice). */
     @JvmStatic private external fun nativeStart(port: Int, name: String, player: Any): Boolean

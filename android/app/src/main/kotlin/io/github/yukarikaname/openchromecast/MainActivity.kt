@@ -40,23 +40,27 @@ class MainActivity : ComponentActivity() {
     }
 
     val app = application as OpenChromecastApp
+    val preferences = ReceiverPreferences(application)
+    receiver.setStartWithOs(preferences.startWithOs)
+    receiver.setDeviceName(preferences.receiverName())
     // A television starts as a receiver: nobody picks up a remote to switch one on. `tv` is a debug extra so
     // the television layout can be tried on a phone emulator.
     val television =
       intent?.getBooleanExtra("tv", false) == true ||
         packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-    if (television && !receiver.state.running) {
-      receiver.setRunning(true)
+    if (television && !ReceiverService.active.value) {
       startForegroundService(Intent(this, ReceiverService::class.java))
     }
     enableEdgeToEdge()
     setContent {
       OpenChromecastTheme {
         val shown by app.player.nowPlaying.collectAsStateWithLifecycle()
+        val running by ReceiverService.active.collectAsStateWithLifecycle()
         val current = shown
         val state =
           receiver.state.copy(
-            cast = current?.title?.let { title -> CastInfo(title, current.state) }
+            running = running,
+            cast = if (running) current?.title?.let { title -> CastInfo(title, current.state) } else null,
           )
         val video by app.player.video.collectAsStateWithLifecycle()
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -72,6 +76,19 @@ class MainActivity : ComponentActivity() {
                 receiver.setRunning(running)
                 val intent = Intent(this, ReceiverService::class.java)
                 if (running) startForegroundService(intent) else stopService(intent)
+              },
+              onStartWithOsChange = { enabled ->
+                receiver.setStartWithOs(enabled)
+                preferences.startWithOs = enabled
+              },
+              onDeviceNameChange = { name ->
+                preferences.deviceName = name
+                receiver.setDeviceName(preferences.receiverName())
+                if (ReceiverService.active.value) {
+                  val intent = Intent(this, ReceiverService::class.java)
+                  stopService(intent)
+                  startForegroundService(intent)
+                }
               },
             )
           }

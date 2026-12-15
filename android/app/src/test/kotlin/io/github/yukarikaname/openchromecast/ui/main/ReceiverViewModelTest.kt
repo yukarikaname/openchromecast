@@ -18,4 +18,14 @@ class ReceiverViewModelTest {
     viewModel.setRunning(false)
     assertNull(viewModel.state.cast)
   }
+
+  @Test
+  fun starting_with_os_is_an_independent_choice() {
+    val viewModel = ReceiverViewModel()
+    assertTrue(!viewModel.state.startWithOs)
+
+    viewModel.setStartWithOs(true)
+    assertTrue(viewModel.state.startWithOs)
+    assertTrue(!viewModel.state.running)
+  }
 }
