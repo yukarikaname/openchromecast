@@ -1,0 +1,49 @@
+# Troubleshooting
+
+## The receiver is not in the Cast picker
+
+- Keep the sender and receiver on the same LAN. Guest Wi-Fi, AP isolation and many VPNs block mDNS or peer
+  connections.
+- Check that the receiver is actually running. On desktop, use the tray menu. On Android, turn on **Receiver**;
+  **Start with OS** only controls the next boot.
+- Allow the app through the host firewall. Discovery uses mDNS (UDP 5353) and the Cast channel listens on TCP
+  8009 by default.
+- On macOS, enable **System Settings → Privacy & Security → Local Network** for OpenChromecast, then restart it.
+- On Android, keep Wi-Fi enabled. The app holds a multicast lock while advertising.
+- If two receivers have the same name, use **Receiver name…** on desktop or **This device → Rename** on Android,
+  then retry discovery.
+
+## A sender connects but nothing plays
+
+This is a *flinging* receiver: the sender supplies a URL and the receiver fetches it. A URL reachable only on
+the phone is not enough. Test an ordinary HTTP MP4/AAC or M4A file on the LAN before trying an app-specific
+stream. `file:`, `data:` and bare local paths are deliberately rejected.
+
+Desktop H.264/AAC through mpv is verified. Other codecs depend on the installed player. Android uses whatever
+ExoPlayer and the device codecs support. Emulator video decoders are known to fail; use a real Android device
+for video testing. DRM is not bypassed.
+
+## YouTube or Google Home refuses the connection
+
+Stock Google apps verify a Cast CA chain. A self-signed receiver certificate is not a substitute for a real
+Chromecast certificate. Use VLC or `tools/test/pychromecast_probe.py` for protocol testing. Real-device
+credentials can be supplied with `--cert` and `--key`; see [adb-testing.md](adb-testing.md).
+
+## Playback controls or progress look wrong
+
+The receiver reports `currentTime`, `duration`, `playerState` and `supportedMediaCommands`. Official Cast
+senders estimate progress between status packets, so a progress bar need not receive an update every frame.
+Pause and seek should still change promptly. On Android, system controls read the ExoPlayer-backed MediaSession;
+a seek bar requires a known duration and `ACTION_SEEK_TO`.
+
+## Where the logs are
+
+Desktop runs without a terminal write `openchromecast.log` and `openchromecast-mpv.log` in the platform
+temporary directory. For Android:
+
+```bash
+adb logcat -s OpenChromecast
+```
+
+Include the relevant log, sender app, operating system and media type in an issue. Remove credentials and other
+private material first.
