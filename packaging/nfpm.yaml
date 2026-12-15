@@ -14,10 +14,10 @@
 #   mkdir -p dist/stage && cp target/release/openchromecast dist/stage/
 #   GOARCH=amd64 VERSION=1.0.3 nfpm package \
 #     --config packaging/nfpm.yaml --packager deb \
-#     --target dist/openchromecast_1.0.3_amd64.deb
+#     --target dist/openchromecast-linux-x86_64.deb
 #   GOARCH=amd64 VERSION=1.0.3 nfpm package \
 #     --config packaging/nfpm.yaml --packager rpm \
-#     --target dist/openchromecast-1.0.3-1.x86_64.rpm
+#     --target dist/openchromecast-linux-x86_64.rpm
 
 name: openchromecast
 arch: ${GOARCH}
