@@ -102,13 +102,10 @@ impl PlayerHandle {
             // stale error must not colour the acknowledgement we are about to
             // send back.
             s.end_error = false;
-            // Optimistically mark BUFFERING so the LOAD acknowledgement is not
-            // IDLE: senders like VLC retry LOAD in a loop (each retry restarting
-            // playback, which kills audio) when they see IDLE in the response.
-            if matches!(s.state, PlayerState::Idle | PlayerState::Ended) {
-                s.state = PlayerState::Buffering;
-                s.position = position;
-            }
+            // Mark every new load as BUFFERING, including one replacing a paused track. Senders retry
+            // an IDLE load, and the next file-loaded event must not inherit the previous track's pause.
+            s.state = PlayerState::Buffering;
+            s.position = position;
         }
         self.send(PlayerCommand::Load {
             url: url.to_string(),

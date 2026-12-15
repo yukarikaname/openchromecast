@@ -1,5 +1,6 @@
 //! Shared application state for the fake receiver.
 
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -9,6 +10,44 @@ pub struct MediaInfo {
     pub content_id: String,
     pub content_type: String,
     pub stream_type: String,
+    /// Sender-supplied title, artwork and type-specific metadata.
+    pub metadata: Option<Value>,
+}
+
+impl MediaInfo {
+    /// The JSON shape the Android Cast SDK parses as MediaInfo.
+    pub fn to_json(&self, duration: Option<f32>) -> Value {
+        let mut media = json!({
+            "contentId": self.content_id,
+            "contentType": self.content_type,
+            "streamType": self.stream_type,
+        });
+        if let Some(duration) = duration {
+            media["duration"] = json!(duration);
+        }
+        if let Some(metadata) = &self.metadata {
+            media["metadata"] = metadata.clone();
+        }
+        media
+    }
+
+    pub fn title(&self) -> Option<String> {
+        self.metadata
+            .as_ref()?
+            .get("title")?
+            .as_str()
+            .filter(|title| !title.is_empty())
+            .map(str::to_string)
+    }
+
+    pub fn cover_url(&self) -> Option<&str> {
+        self.metadata
+            .as_ref()?
+            .get("images")?
+            .get(0)?
+            .get("url")?
+            .as_str()
+    }
 }
 
 /// A running receiver application session.

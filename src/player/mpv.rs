@@ -395,7 +395,8 @@ async fn handle_event(ev: &str, v: &Value, snapshot: &Arc<Mutex<PlayerSnapshot>>
         }
         "file-loaded" | "playback-restart" => {
             let mut s = snapshot.lock().await;
-            if s.state != PlayerState::Ended {
+            // A seek restarts playback even when it leaves mpv paused. That restart is not a PLAY command.
+            if !matches!(s.state, PlayerState::Ended | PlayerState::Paused) {
                 s.state = PlayerState::Playing;
             }
         }
@@ -414,5 +415,30 @@ async fn handle_event(ev: &str, v: &Value, snapshot: &Arc<Mutex<PlayerSnapshot>>
             };
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_paused_seek_restart_is_not_a_play_command() {
+        let snapshot = Arc::new(Mutex::new(PlayerSnapshot {
+            state: PlayerState::Paused,
+            ..PlayerSnapshot::default()
+        }));
+        handle_event("playback-restart", &json!({}), &snapshot).await;
+        assert_eq!(snapshot.lock().await.state, PlayerState::Paused);
+    }
+
+    #[tokio::test]
+    async fn a_loaded_file_starts_playing() {
+        let snapshot = Arc::new(Mutex::new(PlayerSnapshot {
+            state: PlayerState::Buffering,
+            ..PlayerSnapshot::default()
+        }));
+        handle_event("file-loaded", &json!({}), &snapshot).await;
+        assert_eq!(snapshot.lock().await.state, PlayerState::Playing);
     }
 }

@@ -58,6 +58,12 @@ pub async fn handle(
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.0) as f32;
             shared.player.seek(t).await?;
+            // The Android Cast SDK calls these PLAYBACK_START and PLAYBACK_PAUSE on the wire.
+            match payload.get("resumeState").and_then(|v| v.as_str()) {
+                Some("PLAYBACK_START") => shared.player.play().await?,
+                Some("PLAYBACK_PAUSE") => shared.player.pause().await?,
+                _ => {}
+            }
             respond_media_status(tx, msg, shared, &rid, media_session_id).await
         }
         "STOP" => {
@@ -378,6 +384,7 @@ async fn handle_load(
                 content_id: content_id.clone(),
                 content_type: content_type.clone(),
                 stream_type: stream_type.clone(),
+                metadata: media.get("metadata").cloned(),
             };
             s.media = Some(item.clone());
             s.credentials = credentials.clone();
@@ -428,12 +435,7 @@ async fn media_status(shared: &Shared) -> Option<Value> {
     let snap = shared.player.snapshot().await;
     let state_str = player_state_cast(snap.state);
     let media = session.media.as_ref().map(|m| {
-        let mut media = json!({
-            "contentId": m.content_id,
-            "contentType": m.content_type,
-            "streamType": m.stream_type,
-            "duration": snap.duration,
-        });
+        let mut media = m.to_json(Some(snap.duration));
         if let Some(c) = &session.credentials {
             media["credentials"] = json!(c);
         }
@@ -454,22 +456,15 @@ async fn media_status(shared: &Shared) -> Option<Value> {
             .iter()
             .enumerate()
             .map(|(i, m)| {
-                json!({
-                    "itemId": i,
-                    "media": {
-                        "contentId": m.content_id,
-                        "contentType": m.content_type,
-                        "streamType": m.stream_type,
-                    },
-                })
+                let duration = (i == session.queue_index).then_some(snap.duration);
+                json!({"itemId": i, "media": m.to_json(duration)})
             })
             .collect();
         status["items"] = json!(items);
-        status["queueData"] = json!({
-            "currentItemId": session.queue_index,
-            "repeatMode": "REPEAT_OFF",
-            "shuffle": false,
-        });
+        // The Android SDK reads these from the status root, not from queueData.
+        status["currentItemId"] = json!(session.queue_index);
+        status["repeatMode"] = json!("REPEAT_OFF");
+        status["shuffle"] = json!(false);
     }
     if let Some(ids) = &session.active_track_ids {
         status["activeTrackIds"] = json!(ids);
@@ -519,13 +514,11 @@ async fn respond_media_status_idle(
 ) -> Result<()> {
     let st = shared.state.lock().await;
     let mid = st.session.as_ref().map(|s| s.media_session_id);
-    let media = st.session.as_ref().and_then(|s| s.media.as_ref()).map(|m| {
-        json!({
-            "contentId": m.content_id,
-            "contentType": m.content_type,
-            "streamType": m.stream_type,
-        })
-    });
+    let media = st
+        .session
+        .as_ref()
+        .and_then(|s| s.media.as_ref())
+        .map(|m| m.to_json(None));
     let status = json!({
         "mediaSessionId": mid,
         "playerState": "IDLE",
@@ -615,6 +608,7 @@ fn media_info_from(media: &Value) -> Option<MediaInfo> {
         content_id,
         content_type,
         stream_type,
+        metadata: media.get("metadata").cloned(),
     })
 }
 
@@ -638,6 +632,12 @@ async fn play_queue_item(shared: &Shared, autoplay: bool) -> Result<()> {
         "queue: now playing {} ({})",
         item.content_id, item.content_type
     );
+    let cover = match item.cover_url().map(str::to_string) {
+        Some(url) => crate::cover::fetch(&url)
+            .await
+            .map(|path| path.to_string_lossy().to_string()),
+        None => None,
+    };
     shared
         .player
         .load(
@@ -645,8 +645,8 @@ async fn play_queue_item(shared: &Shared, autoplay: bool) -> Result<()> {
             0.0,
             autoplay,
             item.content_type.starts_with("video"),
-            None,
-            None,
+            item.title(),
+            cover,
         )
         .await?;
     Ok(())
