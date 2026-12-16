@@ -100,7 +100,18 @@ Ways to work with that policy:
    is generated automatically. Use `--device-id` to match the mDNS `id` to the real device.
 4. **Android TV** — Google's official Cast Connect library lets an Android TV app act as a receiver
    and talk to compatible sender apps. It is an official integration path, not a certificate bypass,
-   and does not help a generic macOS/Windows/Linux receiver.
+   and does not help a generic macOS/Windows/Linux receiver. It also does not widen the device set:
+   Cast Connect attaches to the *device's* cast receiver (`com.google.android.apps.mediashell`), so it
+   only works where that receiver exists. On a phone `CastReceiverContext.start()` succeeds and nothing
+   is advertised — no mediashell, no `WargCastTvAppManager` attach — and a television without Chromecast
+   built-in is in the same situation. What it adds on a certified TV is casting *into your app* instead of
+   the TV's default receiver, not casting to a TV that could not be cast to before.
+
+Emulators are not a source of credentials. The Android TV emulator's cast_shell answers device auth with an
+**empty signature and an empty certificate chain**, returning only a CRL:
+`client_auth_signer.cc: No private key, hence empty signature` and
+`DeviceKeyStore: Cannot load key: Device key file not found`. Stock senders reject that with status 2278.
+Its TLS certificate is self-signed with a two-day lifetime, which matches the Play services limit above.
 
 Note: `pychromecast` additionally requires the mDNS `id` TXT to be a parseable 128-bit UUID (it
 ignores "third-party Chromecast emulators" with short ids), which is why we advertise a full UUID.
