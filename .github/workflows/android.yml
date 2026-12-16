@@ -27,9 +27,8 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
-
+      # ubuntu-latest already provides the SDK. setup-android currently asks for the removed "tools"
+      # package with the newest command-line tools, before this workflow can install anything else.
       # The receiver is the same crate the desktop binary runs; the Android build only needs the NDK's
       # cross toolchains, and the app packages whatever android/build-rust.sh writes into jniLibs.
       - name: SDK packages
