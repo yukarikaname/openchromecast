@@ -1,0 +1,44 @@
+# Changelog
+
+## [1.1.0](https://github.com/yukarikaname/openchromecast/releases/tag/v1.1.0) — 2026-12-16
+
+### Highlights
+
+- **Android receiver.** OpenCast Receiver plays Cast media through ExoPlayer, with phone and television layouts,
+  a foreground service, and signed APK/AAB builds.
+- **Start with OS.** Android persists the boot choice, defaulting off on phones and on for televisions. Boot
+  starts the network receiver as `connectedDevice`; `mediaPlayback` is added only when media arrives.
+- **System playback controls.** ExoPlayer backs Android's MediaSession, notification transport controls and seek
+  bar. Playback position and duration are reported once a second while playing; idle and ended casts no longer
+  show a media-style notification.
+- **Receiver naming on both platforms.** Desktop adds a native tray input dialog; Android adds a rename dialog in
+  This device. Names persist, blank restores the platform default, and changing a running receiver restarts it.
+  An explicit desktop `--friendly-name` still overrides the saved GUI setting for that launch.
+- **Cast protocol compatibility.** SEEK now honors the official Android sender SDK's `PLAYBACK_START` and
+  `PLAYBACK_PAUSE` resume states. `MediaInfo.metadata` is preserved, and `currentItemId`, `repeatMode` and
+  `shuffle` are emitted in the `MEDIA_STATUS` fields the official SDK parses.
+
+### Fixed
+
+- Keep a paused mpv track paused after a seek restart instead of reporting `PLAYING` while mpv is actually paused.
+- Start every new load in `BUFFERING`, including a load that replaces a paused track.
+- Unregister the old mDNS service on shutdown so renaming does not leave both receiver names in the Cast picker.
+- Keep the Android window's device name in sync with the service and saved preference.
+- Remove media-style notification controls when no media is active or playback has ended.
+
+### Packaging and documentation
+
+- Add `openchromecast-android.apk` to GitHub Releases. The AAB remains a separate Play upload artifact.
+- Use `openchromecast-linux-{x86_64,arm64}.{deb,rpm}` for future Linux assets while preserving each format's
+  internal version and architecture metadata.
+- Rework the README around installation, tray usage, compatibility and troubleshooting; add CI/release badges,
+  a build guide, and a troubleshooting guide.
+- Android is also available as versionCode 2 / versionName 1.1.0 on the Play **internal testing** track.
+
+### Known limitations
+
+- Stock YouTube and Google Home still require credentials issued to a real Chromecast by Google's Cast CA.
+- Screen/tab mirroring and DRM are out of scope; this is a flinging receiver for HTTP(S) media.
+- Desktop H.264 video and Android audio are verified. Android video still needs a real-device test because the
+  emulator decoder fails.
+- Full Cast queue semantics are not verified; consecutive casts are only chained as a convenience.
