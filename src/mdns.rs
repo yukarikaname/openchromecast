@@ -5,7 +5,7 @@
 //! reads to decide we are a plausible Chromecast.
 
 use anyhow::{Context, Result};
-use mdns_sd::{ServiceDaemon, ServiceInfo};
+use mdns_sd::{IfKind, ServiceDaemon, ServiceInfo};
 use std::time::Duration;
 use tracing::info;
 
@@ -38,7 +38,6 @@ pub fn advertise(
     let daemon = ServiceDaemon::new().context("failed to start mDNS daemon")?;
 
     let host_name = format!("{}.local.", sanitize_host(friendly_name));
-    let ip = local_ip().context("failed to determine local IP")?;
 
     let ca = capabilities.to_string();
     let properties: Vec<(&str, &str)> = vec![
@@ -53,22 +52,30 @@ pub fn advertise(
         ("rs", ""),
     ];
 
-    let service = ServiceInfo::new(
+    // No address up front: a machine with a VPN, a hotspot or Docker running has several LAN
+    // addresses, and picking one here advertised the receiver on an address senders on the other
+    // network could not dial. With addr-auto the daemon answers every interface with its own
+    // address, and keeps doing so when one appears or disappears.
+    let mut service = ServiceInfo::new(
         "_googlecast._tcp.local.",
         friendly_name,
         &host_name,
-        &ip,
+        "",
         port,
         &properties[..],
     )
     .context("failed to build mDNS service info")?;
+    // IPv4 only: the extra AAAA set (link-local, one per interface) is noise a Cast sender has to
+    // sort through before it can dial us, and nothing about Cast needs it.
+    service.set_interfaces(vec![IfKind::IPv4]);
+    let service = service.enable_addr_auto();
 
     let fullname = service.get_fullname().to_string();
     daemon
         .register(service)
         .context("failed to register mDNS service")?;
 
-    info!("advertising _googlecast._tcp.local '{friendly_name}' ({model}) at {ip}:{port}");
+    info!("advertising _googlecast._tcp.local '{friendly_name}' ({model}) on all interfaces, port {port}");
     Ok(Advertisement { daemon, fullname })
 }
 
@@ -90,29 +97,3 @@ fn sanitize_host(name: &str) -> String {
     }
 }
 
-/// Determine the LAN IP to advertise: prefer a private (RFC 1918) IPv4 on a
-/// real interface. A route-based UDP probe can pick a VPN/virtual interface,
-/// which would make the device unreachable to Cast senders on the LAN.
-fn local_ip() -> Result<String> {
-    use std::net::{IpAddr, Ipv4Addr};
-
-    let mut fallback: Option<Ipv4Addr> = None;
-    for (_name, ip) in local_ip_address::list_afinet_netifas()? {
-        if let IpAddr::V4(v4) = ip {
-            if v4.is_private() {
-                return Ok(v4.to_string());
-            }
-            if fallback.is_none() {
-                fallback = Some(v4);
-            }
-        }
-    }
-    if let Some(ip) = fallback {
-        return Ok(ip.to_string());
-    }
-
-    // Last resort: route-based detection.
-    let socket = std::net::UdpSocket::bind("0.0.0.0:0")?;
-    socket.connect("8.8.8.8:80")?;
-    Ok(socket.local_addr()?.ip().to_string())
-}

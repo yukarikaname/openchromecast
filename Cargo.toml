@@ -26,7 +26,6 @@ path = "src/bin/sniff.rs"
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
-local-ip-address = "0.6"
 mdns-sd = "0.23"
 png = "0.18"
 prost = "0.14"
