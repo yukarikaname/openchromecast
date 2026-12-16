@@ -27,15 +27,13 @@ path = "src/bin/sniff.rs"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 local-ip-address = "0.6"
-fs4 = "0.9"
-mdns-sd = "0.11"
-png = "0.17"
-prost = "0.13"
-rcgen = "0.13"
+mdns-sd = "0.23"
+png = "0.18"
+prost = "0.14"
+rcgen = "0.14"
 rsa = { version = "0.10", features = ["pkcs1v15", "getrandom"] }
 getrandom = "0.4"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
-rustls-pemfile = "2"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }
@@ -48,23 +46,23 @@ uuid = { version = "1", features = ["v4"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 # The tray icon uses libappindicator/GTK on Linux. winit does not initialize
 # GTK, so the tray needs its own thread that calls gtk::init() + gtk::main().
-gtk = "0.18"
+gtk = "0.19"
 
 # Embeds assets/icon.ico into the Windows executable (taskbar/Explorer icon). Locates rc.exe via vswhere,
 # more reliable than winres on bare rustup + VS. Windows only, so the other platforms stop warning that it
 # is unused.
 [target.'cfg(windows)'.build-dependencies]
-embed-resource = "2"
+embed-resource = "3"
 
 # The window and the tray are the desktop's: the Android build is the library alone, and neither crate
 # knows what to do there.
 [target.'cfg(target_os = "android")'.dependencies]
-jni = "0.21"
+jni = "0.22"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
-ico = "0.3"
-auto-launch = "0.5"
+ico = "0.6"
+auto-launch = "0.6"
 dirs = "7"
 tinyfiledialogs = "3.9.1"
-tray-icon = "0.19"
+tray-icon = "0.28"
 winit = "0.30"

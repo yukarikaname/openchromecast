@@ -9,7 +9,9 @@
 use std::sync::{Arc, OnceLock};
 
 use jni::JavaVM;
-use jni::objects::{GlobalRef, JValue};
+use jni::objects::{Global, JObject, JValue};
+use jni::signature::RuntimeMethodSignature;
+use jni::strings::JNIString;
 use serde::Deserialize;
 use tokio::sync::{Mutex, mpsc};
 
@@ -17,61 +19,69 @@ use super::{PlayerCommand, PlayerHandle, PlayerSnapshot, PlayerState};
 
 struct Bridge {
     vm: JavaVM,
-    player: GlobalRef,
+    player: Global<JObject<'static>>,
     snapshot: Arc<Mutex<PlayerSnapshot>>,
 }
 
 static BRIDGE: OnceLock<Bridge> = OnceLock::new();
 
 impl Bridge {
-    fn call_string(&self, method: &str, value: &str) {
-        let Ok(mut env) = self.vm.attach_current_thread() else {
-            return;
-        };
-        if let Ok(string) = env.new_string(value) {
+    fn with_env<F>(&self, f: F)
+    where
+        F: FnOnce(&mut jni::Env),
+    {
+        let _ = self.vm.attach_current_thread(|env| {
+            f(env);
+            Ok::<(), jni::errors::Error>(())
+        });
+    }
+
+    fn call(&self, method: &str, signature: &str, args: &[JValue]) {
+        self.with_env(|env| {
+            let name = JNIString::new(method);
+            let signature =
+                RuntimeMethodSignature::from_str(signature).expect("valid player method signature");
             let _ = env.call_method(
                 self.player.as_obj(),
-                method,
-                "(Ljava/lang/String;)V",
+                &name,
+                signature.method_signature(),
+                args,
+            );
+        });
+    }
+
+    fn call_string(&self, method: &str, value: &str) {
+        self.with_env(|env| {
+            let Ok(string) = env.new_string(value) else {
+                return;
+            };
+            let name = JNIString::new(method);
+            let signature = RuntimeMethodSignature::from_str("(Ljava/lang/String;)V")
+                .expect("valid player method signature");
+            let _ = env.call_method(
+                self.player.as_obj(),
+                &name,
+                signature.method_signature(),
                 &[JValue::Object(&string)],
             );
-        }
+        });
     }
 
     fn call_float(&self, method: &str, value: f32) {
-        let Ok(mut env) = self.vm.attach_current_thread() else {
-            return;
-        };
-        let _ = env.call_method(
-            self.player.as_obj(),
-            method,
-            "(F)V",
-            &[JValue::Float(value)],
-        );
+        self.call(method, "(F)V", &[JValue::Float(value)]);
     }
 
     fn call_bool(&self, method: &str, value: bool) {
-        let Ok(mut env) = self.vm.attach_current_thread() else {
-            return;
-        };
-        let _ = env.call_method(
-            self.player.as_obj(),
-            method,
-            "(Z)V",
-            &[JValue::Bool(value as u8)],
-        );
+        self.call(method, "(Z)V", &[JValue::Bool(value)]);
     }
 
     fn call_void(&self, method: &str) {
-        let Ok(mut env) = self.vm.attach_current_thread() else {
-            return;
-        };
-        let _ = env.call_method(self.player.as_obj(), method, "()V", &[]);
+        self.call(method, "()V", &[]);
     }
 }
 
 /// Remember the player the service handed over, and the snapshot its status writes to.
-pub fn install(vm: JavaVM, player: GlobalRef) -> Arc<Mutex<PlayerSnapshot>> {
+pub fn install(vm: JavaVM, player: Global<JObject<'static>>) -> Arc<Mutex<PlayerSnapshot>> {
     let snapshot = Arc::new(Mutex::new(PlayerSnapshot::default()));
     // A second service start hands over a second object; the first one is the one the receiver already has
     // a channel to, so keep it.

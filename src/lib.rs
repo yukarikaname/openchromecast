@@ -36,8 +36,6 @@ use tracing_subscriber::EnvFilter;
 /// the lock automatically when the process dies, so a stale lock file left
 /// behind by a crash does not block future launches.
 pub fn acquire_single_instance_lock() -> Option<std::fs::File> {
-    use fs4::fs_std::FileExt;
-
     let path = std::env::temp_dir().join("openchromecast.lock");
     let file = std::fs::OpenOptions::new()
         .create(true)
@@ -45,7 +43,7 @@ pub fn acquire_single_instance_lock() -> Option<std::fs::File> {
         .truncate(false)
         .open(&path)
         .ok()?;
-    match file.try_lock_exclusive() {
+    match file.try_lock() {
         // A second instance just exits quietly (no popup). The OS releases the
         // lock automatically when the process dies, so a stale lock file left
         // by a crash never blocks a later launch.

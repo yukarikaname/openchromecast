@@ -51,9 +51,9 @@ pub fn run(cli: Cli, name_editable: bool) -> Result<()> {
     // Tray callbacks fire on the tray thread (the GTK thread on Linux), not on
     // the winit thread, so forward them through the event loop proxy.
     let proxy = event_loop.create_proxy();
-    MenuEvent::set_event_handler(Some(move |event| {
+    MenuEvent::set_event_handler(Some(Arc::new(move |event| {
         let _ = proxy.send_event(UserEvent::Menu(event));
-    }));
+    })));
 
     let mut app = TrayApp {
         cli,
@@ -134,12 +134,13 @@ impl TrayApp {
             self.start_item = Some(start_item);
             let builder = TrayIconBuilder::new()
                 .with_menu(Box::new(menu))
-                .with_tooltip("OpenChromecast")
-                .with_icon(make_icon());
+                .with_tooltip("OpenChromecast");
             // macOS menu-bar icons are monochrome templates; the system
             // recolours them to match the menu bar (light/dark).
             #[cfg(target_os = "macos")]
-            let builder = builder.with_icon_as_template(true);
+            let builder = builder.with_icon_templated(make_icon());
+            #[cfg(not(target_os = "macos"))]
+            let builder = builder.with_icon(make_icon());
             self.tray = Some(builder.build()?);
         }
 

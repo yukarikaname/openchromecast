@@ -26,8 +26,7 @@ use rsa::pkcs1v15::SigningKey;
 use rsa::pkcs8::{DecodePrivateKey, EncodePrivateKey, LineEnding};
 use rsa::sha2::Sha256;
 use rsa::signature::{SignatureEncoding, Signer};
-use rustls::pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer};
-use std::io::Cursor;
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, pem::PemObject};
 use std::path::Path;
 use time::{Duration, OffsetDateTime};
 use tracing::info;
@@ -88,7 +87,7 @@ impl Identity {
         let cert_pem = std::fs::read_to_string(cert_path)?;
         let key_pem = std::fs::read_to_string(key_path)?;
 
-        let certs = rustls_pemfile::certs(&mut Cursor::new(cert_pem.as_bytes()))
+        let certs = CertificateDer::pem_slice_iter(cert_pem.as_bytes())
             .collect::<std::result::Result<Vec<_>, _>>()
             .context("failed to parse certificate PEM")?;
         let auth_cert_der = certs
