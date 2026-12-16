@@ -14,10 +14,10 @@
 //!   to one of the two **built-in Cast trust anchors** — that is the hard wall
 //!   (see `docs/reverse-engineering.md`).
 //!
-//! Default mode generates a single short-lived self-signed RSA identity used
-//! for both TLS and device auth (fine for senders that skip chain validation,
-//! e.g. `pychromecast`). Real-device mode loads a Google-issued device cert +
-//! RSA key for device auth, and generates a separate short-lived TLS cert.
+//! Default mode generates separate short-lived TLS (ServerAuth) and device
+//! (ClientAuth) identities, which also gives custom senders a correctly shaped
+//! development certificate. Real-device mode loads a Google-issued device cert
+//! chain + RSA key for device auth, and generates a separate short-lived TLS cert.
 
 use anyhow::{Context, Result, bail};
 use getrandom::SysRng;
@@ -41,8 +41,8 @@ pub struct Identity {
     signer: SigningKey<Sha256>,
     /// `client_auth_certificate` (must chain to a Cast root CA in real devices).
     auth_cert_der: Vec<u8>,
-    /// `intermediate_certificate` chain (first extra cert), if any.
-    intermediate_der: Option<Vec<u8>>,
+    /// `intermediate_certificate` chain, in PEM order after the leaf.
+    intermediate_der: Vec<Vec<u8>>,
     /// The short-lived TLS certificate (also the signature-binding peer cert).
     tls_cert_der: Vec<u8>,
     /// The TLS private key (PKCS#8 DER), served by rustls.
@@ -62,17 +62,23 @@ impl Identity {
         }
     }
 
-    /// Generate one RSA 2048 key + a short-lived self-signed certificate used
-    /// for both TLS and device auth.
+    /// Generate independent TLS and device-auth identities with their proper purposes.
     pub fn generate() -> Result<Self> {
-        let (key_der, cert_der) = generate_rsa_cert_short_lived("OpenChromecast")?;
-        let signer = rsa_signer(&key_der)?;
+        let (tls_key_der, tls_cert_der) = generate_rsa_cert_short_lived(
+            "OpenChromecast TLS",
+            rcgen::ExtendedKeyUsagePurpose::ServerAuth,
+        )?;
+        let (auth_key_der, auth_cert_der) = generate_rsa_cert_short_lived(
+            "OpenChromecast Device",
+            rcgen::ExtendedKeyUsagePurpose::ClientAuth,
+        )?;
+        let signer = rsa_signer(&auth_key_der)?;
         Ok(Self {
             signer,
-            auth_cert_der: cert_der.clone(),
-            intermediate_der: None,
-            tls_cert_der: cert_der,
-            tls_key_der: key_der,
+            auth_cert_der,
+            intermediate_der: Vec::new(),
+            tls_cert_der,
+            tls_key_der,
         })
     }
 
@@ -90,7 +96,11 @@ impl Identity {
             .context("no certificate found in PEM")?
             .as_ref()
             .to_vec();
-        let intermediate_der = certs.get(1).map(|c| c.as_ref().to_vec());
+        let intermediate_der = certs
+            .iter()
+            .skip(1)
+            .map(|cert| cert.as_ref().to_vec())
+            .collect();
 
         // Real Chromecast keys are RSA (PKCS#8 "PRIVATE KEY" or PKCS#1
         // "RSA PRIVATE KEY").
@@ -100,7 +110,10 @@ impl Identity {
 
         // The real auth cert is long-lived, which would fail the 4-day TLS
         // check — so use a fresh short-lived TLS cert instead.
-        let (tls_key_der, tls_cert_der) = generate_rsa_cert_short_lived("OpenChromecast")?;
+        let (tls_key_der, tls_cert_der) = generate_rsa_cert_short_lived(
+            "OpenChromecast TLS",
+            rcgen::ExtendedKeyUsagePurpose::ServerAuth,
+        )?;
 
         info!("loaded device credentials from {cert_path:?}");
         Ok(Self {
@@ -122,8 +135,8 @@ impl Identity {
         &self.auth_cert_der
     }
 
-    pub fn intermediate_der(&self) -> Option<&[u8]> {
-        self.intermediate_der.as_deref()
+    pub fn intermediate_der(&self) -> &[Vec<u8>] {
+        &self.intermediate_der
     }
 
     pub fn tls_cert_der(&self) -> &[u8] {
@@ -145,7 +158,10 @@ fn rsa_signer(key_der: &[u8]) -> Result<SigningKey<Sha256>> {
 
 /// Generate an RSA 2048 key + self-signed cert that is valid for only a few
 /// days (passes the Cast TLS lifetime check). Returns (pkcs8_key_der, cert_der).
-fn generate_rsa_cert_short_lived(cn: &str) -> Result<(Vec<u8>, Vec<u8>)> {
+fn generate_rsa_cert_short_lived(
+    cn: &str,
+    extended_key_usage: rcgen::ExtendedKeyUsagePurpose,
+) -> Result<(Vec<u8>, Vec<u8>)> {
     // rcgen's ring backend cannot generate RSA keys, so generate the key with
     // the pure-Rust `rsa` crate and import it for certificate building.
     let key = PrivateKey::new(&mut SysRng, 2048).context("failed to generate RSA key")?;
@@ -163,7 +179,7 @@ fn generate_rsa_cert_short_lived(cn: &str) -> Result<(Vec<u8>, Vec<u8>)> {
         rcgen::KeyUsagePurpose::DigitalSignature,
         rcgen::KeyUsagePurpose::KeyEncipherment,
     ];
-    params.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::ServerAuth];
+    params.extended_key_usages = vec![extended_key_usage];
     // Short-lived so it passes Chromium's 4-day TLS-cert lifetime check.
     let now = OffsetDateTime::now_utc();
     params.not_before = now - Duration::days(1);
@@ -172,4 +188,24 @@ fn generate_rsa_cert_short_lived(cn: &str) -> Result<(Vec<u8>, Vec<u8>)> {
         .self_signed(&key_pair)
         .context("failed to self-sign certificate")?;
     Ok((key_der, cert.der().to_vec()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generated_tls_and_device_certificates_are_independent() {
+        let identity = Identity::generate().expect("generate identity");
+        assert_ne!(identity.tls_cert_der(), identity.auth_cert_der());
+        assert!(!identity.sign(b"nonce").is_empty());
+    }
+
+    #[test]
+    fn every_intermediate_certificate_is_preserved_in_order() {
+        let mut identity = Identity::generate().expect("generate identity");
+        identity.intermediate_der = vec![vec![1, 2], vec![3, 4], vec![5, 6]];
+        assert_eq!(identity.intermediate_der().len(), 3);
+        assert_eq!(identity.intermediate_der()[1], vec![3, 4]);
+    }
 }
