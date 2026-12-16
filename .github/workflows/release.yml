@@ -58,7 +58,7 @@ jobs:
       # presence of the signing certificate through a job-level env flag.
       MACOS_CERT_PRESENT: ${{ secrets.MACOS_CERT_BASE64 != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -80,7 +80,7 @@ jobs:
 
       - name: Set up Go (for nFPM)
         if: runner.os == 'Linux'
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
           cache: false
@@ -93,11 +93,22 @@ jobs:
 
       - name: Configure MSVC ARM64 cross toolchain
         if: matrix.target == 'aarch64-pc-windows-msvc'
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: amd64_arm64
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
+          if (-not $installation) { throw "MSVC ARM64 tools were not found" }
+          $devcmd = Join-Path $installation "Common7\Tools\VsDevCmd.bat"
+          # ilammy/msvc-dev-cmd is still Node 20 only. The runner already has vswhere; export the same
+          # compiler environment directly instead of keeping a JavaScript wrapper just for vcvars.
+          $variables = cmd /c "`"$devcmd`" -arch=arm64 -host_arch=amd64 >nul && set"
+          foreach ($variable in $variables) {
+            if ($variable -match '^([^=]+)=(.*)$') {
+              "$($matches[1])=$($matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           key: ${{ matrix.target }}
 
@@ -198,7 +209,7 @@ jobs:
           Compress-Archive -Path dist/stage -DestinationPath dist/${{ matrix.artifact }}.zip
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ matrix.artifact }}
           path: dist/
@@ -208,10 +219,10 @@ jobs:
     name: package (android)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -257,7 +268,7 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease
 
       - name: Upload Android packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: android-release
           path: |
@@ -271,7 +282,7 @@ jobs:
     needs: [build, android]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           path: artifacts
 
