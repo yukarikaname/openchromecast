@@ -54,9 +54,14 @@ receiver-name choice and a **Start with OS** switch. That switch defaults off on
 > [!IMPORTANT]
 > **YouTube or Google Home rejects the receiver**
 >
-> Those apps require a certificate issued to a real Chromecast by Google's Cast CA. The protocol implementation
-> cannot change that. `--cert` / `--key` accept credentials from a real device; see
-> [docs/adb-testing.md](docs/adb-testing.md). VLC and pychromecast do not perform this check.
+> Stock apps verify a device identity chain, not just the short-lived TLS server certificate. The Cast root
+> certificates are public, but their CA private keys and each real device's RSA private key are not. A root
+> certificate alone cannot authenticate a receiver. `--cert` / `--key` accept a real device certificate chain
+> and matching key; see [docs/adb-testing.md](docs/adb-testing.md). VLC and pychromecast skip this check.
+>
+> A Chrome you control can use `--cast-developer-certificate-path` for development. Android TV apps can use
+> Google's official Cast Connect library. Neither makes the stock mobile apps trust an arbitrary self-signed
+> certificate on a PC.
 
 > [!NOTE]
 > **Is video supported?**

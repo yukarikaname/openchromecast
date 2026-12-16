@@ -25,9 +25,14 @@ for video testing. DRM is not bypassed.
 
 ## YouTube or Google Home refuses the connection
 
-Stock Google apps verify a Cast CA chain. A self-signed receiver certificate is not a substitute for a real
-Chromecast certificate. Use VLC or `tools/test/pychromecast_probe.py` for protocol testing. Real-device
-credentials can be supplied with `--cert` and `--key`; see [adb-testing.md](adb-testing.md).
+Stock Google apps verify a Cast device identity chain with client-auth usage. The root certificates are
+public, but a root certificate alone has no device private key and is not a usable identity. Use VLC or
+`tools/test/pychromecast_probe.py` for protocol testing. Real-device credentials and the complete certificate
+chain can be supplied with `--cert` and `--key`; see [adb-testing.md](adb-testing.md).
+
+For a sender you control, Chrome's `--cast-developer-certificate-path` can trust a development root. On Android
+TV, Google's Cast Connect library is the supported alternative. Neither option changes the stock mobile apps'
+trust policy.
 
 ## Playback controls or progress look wrong
 

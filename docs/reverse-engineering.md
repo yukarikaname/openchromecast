@@ -71,19 +71,29 @@ Verified against Chromium's open-source Cast code (`cast_auth_util.cc`,
 ### The identity wall (verified)
 
 `VerifyDeviceCert` (in `cast_cert_validator.cc`) path-builds the chain
-`client_auth_certificate + intermediate_certificate` against **exactly two built-in Cast trust
-anchors** (`CastTrustStore`), then checks the leaf: it must have a `digitalSignature` key usage,
-a Common Name, and an RSA public key. A self-signed cert can never path-build to those private
-anchors, so the *stock* apps reject us at auth time (confirmed empirically: the real sender
-disconnects immediately after our auth response).
+`client_auth_certificate + intermediate_certificate` with `KeyPurpose::CLIENT_AUTH` against
+**exactly two built-in Cast trust anchors** (`CastTrustStore`), then checks the leaf: it must have
+a `digitalSignature` key usage, a Common Name, and an RSA public key. **Both root certificates are
+public**; their CA private keys are not. Publishing a root does not give you a valid device keypair,
+so an arbitrary self-signed cert cannot path-build to those anchors. The *stock* apps reject us at
+auth time (confirmed empirically: the real sender disconnects immediately after our auth response).
 
-Two ways around:
+The auth response can carry a complete chain, not just one intermediate. Some devices have a leaf,
+an intermediate, and a subroot before the trusted root, so `crypto.rs` preserves every certificate
+after the leaf in the supplied PEM file.
+
+Ways to work with that policy:
 
 1. **Permissive senders** — `pychromecast` / `catt` skip the chain check. We verified the full
    session (discovery → status → launch → load → play/pause/seek → stop) against `pychromecast`.
-2. **Real credentials** — dump a real Chromecast's RSA cert + key (rooted device; see
+2. **A sender you control** — Chrome supports `--cast-developer-certificate-path=/absolute/root.pem`
+   for a development trust root. This does not change what the stock mobile apps trust.
+3. **Real credentials** — dump a real Chromecast's RSA cert + key (rooted device; see
    `docs/adb-testing.md`) and pass them with `--cert` / `--key`. A separate short-lived TLS cert
    is generated automatically. Use `--device-id` to match the mDNS `id` to the real device.
+4. **Android TV** — Google's official Cast Connect library lets an Android TV app act as a receiver
+   and talk to compatible sender apps. It is an official integration path, not a certificate bypass,
+   and does not help a generic macOS/Windows/Linux receiver.
 
 Note: `pychromecast` additionally requires the mDNS `id` TXT to be a parseable 128-bit UUID (it
 ignores "third-party Chromecast emulators" with short ids), which is why we advertise a full UUID.
