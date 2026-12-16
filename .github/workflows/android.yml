@@ -33,6 +33,11 @@ jobs:
       # cross toolchains, and the app packages whatever android/build-rust.sh writes into jniLibs.
       - name: SDK packages
         run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)"
+          test -x "$SDKMANAGER"
+          export ANDROID_HOME="$SDK_ROOT" ANDROID_SDK_ROOT="$SDK_ROOT"
+          export PATH="$(dirname "$SDKMANAGER"):$PATH"
           yes | sdkmanager --licenses > /dev/null
           # The 37.1 platform is the one Compose 1.13 asks for; the minor versions are separate packages.
           sdkmanager --install "platforms;android-37.1" "ndk;29.0.14206865" > /dev/null
