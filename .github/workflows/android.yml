@@ -79,10 +79,16 @@ jobs:
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/bundle/release/app-release.aab
 
+      # GitHub users install the APK. The AAB stays in the workflow artifact for a Play upload; it is not
+      # a sideload package and does not belong in the download list.
+      - name: Stage Android release asset
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/openchromecast-android.apk
+
       - name: Release assets
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            android/app/build/outputs/apk/release/app-release.apk
-            android/app/build/outputs/bundle/release/app-release.aab
+          files: dist/openchromecast-android.apk
