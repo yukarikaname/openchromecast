@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Answer mDNS on every interface with that interface's own address. A machine with a VPN, a hotspot or Docker
+  running advertised whichever address the resolver returned first, so senders on the LAN never dialed the
+  receiver. The advertisement is IPv4 only: the extra link-local AAAA set was noise a sender had to sort
+  through before it could connect.
+- Cap the TLS certificate at one day. Play services drops a cast connection whose certificate has more than two
+  days of remaining lifetime, and reports it only as "no devices on this network", which is why Android senders
+  discovered the receiver but never connected.
+
 ## [1.1.0](https://github.com/yukarikaname/openchromecast/releases/tag/v1.1.0) — 2026-12-16
 
 ### Highlights

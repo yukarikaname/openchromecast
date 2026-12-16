@@ -25,10 +25,14 @@ for video testing. DRM is not bypassed.
 
 ## YouTube or Google Home refuses the connection
 
-Stock Google apps verify a Cast device identity chain with client-auth usage. The root certificates are
-public, but a root certificate alone has no device private key and is not a usable identity. Use VLC or
-`tools/test/pychromecast_probe.py` for protocol testing. Real-device credentials and the complete certificate
-chain can be supplied with `--cert` and `--key`; see [adb-testing.md](adb-testing.md).
+Stock Google Cast SDK apps (YouTube, Spotify, Chrome) verify a Cast device identity chain with client-auth
+usage. The root certificates are public, but a root certificate alone has no device private key and is not a
+usable identity. Use VLC or `tools/test/pychromecast_probe.py` for protocol testing. Real-device credentials
+and the complete certificate chain can be supplied with `--cert` and `--key`; see [adb-testing.md](adb-testing.md).
+
+VLC for Android is a working third-party sender: it discovers the receiver over mDNS, connects, loads the
+media URL and drives playback. If it discovers but cannot connect, check the TLS certificate lifetime of the
+receiver — Play services rejects a peer certificate with more than two days of remaining lifetime.
 
 For a sender you control, Chrome's `--cast-developer-certificate-path` can trust a development root. On Android
 TV, Google's Cast Connect library is the supported alternative. Neither option changes the stock mobile apps'

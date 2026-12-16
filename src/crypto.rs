@@ -32,8 +32,10 @@ use time::{Duration, OffsetDateTime};
 use tracing::info;
 
 /// TLS certs must not have more than 4 days of remaining lifetime to pass
-/// Chromium's `VerifyTLSCertificate` check.
-const TLS_CERT_LIFETIME_DAYS: i64 = 3;
+/// Chromium's `VerifyTLSCertificate` check, and Play services is stricter still: an Android
+/// sender drops the connection unless the certificate expires within 2 days. One day clears
+/// both, and the certificate is regenerated on every start anyway.
+const TLS_CERT_LIFETIME_DAYS: i64 = 1;
 
 /// Signing key + certificate material for TLS and Cast device auth.
 pub struct Identity {

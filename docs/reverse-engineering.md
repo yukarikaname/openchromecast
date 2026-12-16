@@ -65,8 +65,13 @@ Verified against Chromium's open-source Cast code (`cast_auth_util.cc`,
 - **The signature covers `sender_nonce || peer_cert_der`** (the TLS peer cert concatenated after
   the nonce), not the nonce alone.
 - **The TLS certificate is NOT X.509 chain-verified.** It only needs a valid `notBefore`, an
-  unexpired `notAfter`, and a **remaining lifetime of at most 4 days**
-  (`kMaxSelfSignedCertLifetimeInDays`). That's why `crypto.rs` issues a ~3-day TLS cert.
+  unexpired `notAfter`, and a bounded **remaining lifetime**: Chromium allows at most 4 days
+  (`kMaxSelfSignedCertLifetimeInDays`), and Play services is stricter at 2 days. A longer
+  certificate is not "untrusted", it is *excessive lifetime*, and the sender closes the socket
+  right after the ServerHello:
+  `javax.net.ssl.SSLHandshakeException: Peer certificate has excessive lifetime`
+  (`bigk.checkServerTrusted`). From a sender UI that looks like "no devices on this network", so
+  `crypto.rs` issues a **1-day** TLS cert.
 
 ### The identity wall (verified)
 
@@ -86,6 +91,8 @@ Ways to work with that policy:
 
 1. **Permissive senders** — `pychromecast` / `catt` skip the chain check. We verified the full
    session (discovery → status → launch → load → play/pause/seek → stop) against `pychromecast`.
+   VLC's own Cast client (libvlc, not the Google SDK) also skips it: casting from VLC for Android
+   to a desktop receiver is verified end-to-end, including remote playback on the receiver.
 2. **A sender you control** — Chrome supports `--cast-developer-certificate-path=/absolute/root.pem`
    for a development trust root. This does not change what the stock mobile apps trust.
 3. **Real credentials** — dump a real Chromecast's RSA cert + key (rooted device; see
