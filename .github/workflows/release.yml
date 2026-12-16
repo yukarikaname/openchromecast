@@ -282,6 +282,12 @@ jobs:
     needs: [build, android]
     runs-on: ubuntu-latest
     steps:
+      # gh release create --generate-notes walks the local history, so the publish job needs the
+      # repository too, not just the downloaded artifacts.
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v8.0.2
         with:
           path: artifacts
