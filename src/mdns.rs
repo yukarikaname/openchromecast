@@ -75,7 +75,9 @@ pub fn advertise(
         .register(service)
         .context("failed to register mDNS service")?;
 
-    info!("advertising _googlecast._tcp.local '{friendly_name}' ({model}) on all interfaces, port {port}");
+    info!(
+        "advertising _googlecast._tcp.local '{friendly_name}' ({model}) on all interfaces, port {port}"
+    );
     Ok(Advertisement { daemon, fullname })
 }
 
@@ -96,4 +98,3 @@ fn sanitize_host(name: &str) -> String {
         cleaned
     }
 }
-
