@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## [1.1.1](https://github.com/yukarikaname/openchromecast/releases/tag/v1.1.1) — 2026-12-16
+
+A patch release for two bugs that made the receiver invisible to senders. Android is versionCode 3 /
+versionName 1.1.1 on the Play internal testing track; 1.1.0 shipped with a TLS certificate lifetime Play
+services refuses, so the Android receiver could not be connected to at all.
 
 ### Fixed
 
