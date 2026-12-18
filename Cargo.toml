@@ -1,9 +1,12 @@
 [package]
 name = "openchromecast"
-version = "1.1.1"
+version = "1.2.0"
 edition = "2024"
-description = "Chromecast (Google Cast) receiver emulator written in Rust — 'openchromecast'"
+description = "Google Cast receiver and sender: fling media to a Chromecast or be one, in Rust"
 license = "MIT"
+repository = "https://github.com/yukarikaname/openchromecast"
+readme = "README.md"
+documentation = "https://docs.rs/openchromecast"
 keywords = ["chromecast", "google-cast", "cast", "receiver", "streaming"]
 categories = ["multimedia::streaming"]
 # Two binaries, and the receiver is the one `cargo run` means; the sniffer is a tool and needs --bin.
@@ -65,3 +68,8 @@ dirs = "7"
 tinyfiledialogs = "3.9.1"
 tray-icon = "0.28"
 winit = "0.30"
+
+# docs.rs builds on Linux, where the tray's GTK dependency needs system libraries that are not there.
+# Document for the mac target instead: the protocol code is identical, only the GUI glue differs.
+[package.metadata.docs.rs]
+targets = ["x86_64-apple-darwin"]

@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0] — 2026-12-18
+
+### Added
+
+- **Cast sender CLI.** `openchromecast discover` lists receivers, `send <url>` launches the default media
+  receiver and loads a URL, and `control play|pause|seek|stop|status` drives what is playing. A sender needs
+  no Google identity, so this works against a real Chromecast as well as against this receiver, and a cast no
+  longer needs a Google app at either end.
+- Package metadata for crates.io: repository, homepage, readme and a docs.rs target that does not need GTK.
+
+### Changed
+
+- **Playback continues after the last sender disconnects**, on desktop and Android. A cast outlives its
+  sender, exactly as on a real Chromecast: closing the sending app does not stop the TV. The one-shot CLI
+  sender relies on this, since it would otherwise kill its own cast on exit. An explicit STOP, or the media
+  ending, is still what stops playback.
+- A control command now prints the state *after* it was applied, not the status packet that preceded it.
+
 ## [1.1.1](https://github.com/yukarikaname/openchromecast/releases/tag/v1.1.1) — 2026-12-16
 
 A patch release for two bugs that made the receiver invisible to senders. Android is versionCode 3 /
