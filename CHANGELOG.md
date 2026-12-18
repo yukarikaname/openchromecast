@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.1](https://github.com/yukarikaname/openchromecast/releases/tag/v1.2.1) — 2026-12-18
+
+The first release whose desktop and Android binaries carry the sender CLI and the continue-after-sender
+change; 1.2.0 was a crates.io-only publish of the same code. Android is versionCode 4 / versionName 1.2.1.
+
+### Changed
+
+- The crate is published from CI on a tag through crates.io Trusted Publishing (OIDC), with no registry
+  token stored in the repository. A version already on the registry is skipped.
+
+### Fixed
+
+- Use crates.io category slugs that exist: `multimedia::streaming` is not one, so the registry rejected the
+  first 1.2.0 upload. The crate now lists multimedia, network-programming and command-line-utilities.
+
 ## [1.2.0] — 2026-12-18
 
 ### Added
