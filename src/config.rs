@@ -1,7 +1,46 @@
 //! Command-line configuration for the fake Chromecast.
 
-use clap::Parser;
+use clap::{Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
+
+/// What to do instead of running a receiver. With no subcommand the process is a receiver, as before.
+#[derive(Subcommand, Debug, Clone)]
+pub enum Command {
+    /// List the Cast receivers visible on this network.
+    Discover,
+    /// Load a URL on a receiver and start playing it.
+    Send {
+        /// The media URL; the receiver fetches it, so it must be reachable from the receiver.
+        url: String,
+        /// Receiver friendly name (a substring is enough) or IP address. Optional when only one
+        /// receiver is visible.
+        #[arg(long)]
+        to: Option<String>,
+        #[arg(long, default_value = "video/mp4")]
+        content_type: String,
+        #[arg(long)]
+        title: Option<String>,
+    },
+    /// Control whatever a receiver is playing right now.
+    Control {
+        #[arg(value_enum)]
+        action: ControlAction,
+        #[arg(long)]
+        to: Option<String>,
+        /// Target position in seconds, for `seek`.
+        #[arg(long)]
+        position: Option<f64>,
+    },
+}
+
+#[derive(ValueEnum, Debug, Clone, Copy)]
+pub enum ControlAction {
+    Play,
+    Pause,
+    Stop,
+    Seek,
+    Status,
+}
 
 #[derive(Parser, Debug, Clone)]
 #[command(
@@ -75,6 +114,10 @@ pub struct Cli {
     /// Increase log verbosity (-v, -vv).
     #[arg(short, action = clap::ArgAction::Count)]
     pub verbose: u8,
+
+    /// Act as a Cast sender instead of a receiver.
+    #[command(subcommand)]
+    pub command: Option<Command>,
 }
 
 pub fn parse() -> Cli {

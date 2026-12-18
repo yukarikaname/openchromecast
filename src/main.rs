@@ -28,6 +28,13 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
+    // A sender command is a one-shot client, not this machine's receiver: it must work while the
+    // receiver is running, so it runs before the single-instance guard and never opens a tray.
+    if let Some(command) = cli.command.clone() {
+        let rt = tokio::runtime::Runtime::new()?;
+        return rt.block_on(openchromecast::sender::run(command));
+    }
+
     // Single-instance guard (after the packaging helpers so they always run).
     let _lock = match acquire_single_instance_lock() {
         Some(f) => f,

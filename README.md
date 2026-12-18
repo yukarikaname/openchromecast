@@ -3,8 +3,9 @@
 [![CI](https://github.com/yukarikaname/openchromecast/actions/workflows/ci.yml/badge.svg)](https://github.com/yukarikaname/openchromecast/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/yukarikaname/openchromecast?display_name=tag)](https://github.com/yukarikaname/openchromecast/releases/latest)
 
-A free, MIT-licensed **Google Cast receiver** for Windows, macOS, Linux and Android. A phone or another sender
-flings a media URL to the receiver, which plays it with mpv, VLC or ExoPlayer.
+A free, MIT-licensed **Google Cast receiver and sender** for Windows, macOS, Linux and Android. A phone or
+another sender flings a media URL to the receiver, which plays it with mpv, VLC or ExoPlayer — and the same
+binary can be the sender, so a cast needs no Google app at either end.
 
 It is a media receiver, **not a screen-mirroring app**. Cast tab/screen mirroring uses a different RTP protocol;
 see [Open Screen](https://chromium.googlesource.com/openscreen) for that.
@@ -33,6 +34,27 @@ Changing the name saves it and restarts the receiver, disconnecting any active c
 
 For an Android APK/AAB, see [Building](docs/BUILDING.md#android). The Android interface provides the same
 receiver-name choice and a **Start with OS** switch. That switch defaults off on phones and on for televisions.
+
+## Sending as well as receiving
+
+The desktop binary doubles as a Cast sender:
+
+```sh
+openchromecast discover
+openchromecast send http://192.168.1.10:8000/movie.mp4 --to "Living Room" --title "Movie"
+openchromecast control pause
+openchromecast control play
+openchromecast control seek --position 300
+openchromecast control stop
+```
+
+`--to` takes a friendly-name substring or an IP address, and is optional while exactly one receiver is
+visible. `send` launches the receiver's default media app and loads the URL; the URL has to be reachable
+from the *receiver*, not just from this machine.
+
+A sender needs no Google identity — device auth is the receiver proving itself to the sender — so this
+works against a real Chromecast as well as against this receiver. Playback continues after the sender
+exits, as it does on a real Chromecast; `control stop` is what ends it.
 
 ## FAQ — please read!
 

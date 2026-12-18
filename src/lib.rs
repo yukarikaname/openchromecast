@@ -18,6 +18,7 @@ mod media;
 mod player;
 mod proto;
 mod receiver;
+pub mod sender;
 mod server;
 mod state;
 mod youtube;

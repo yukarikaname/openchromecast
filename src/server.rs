@@ -157,7 +157,7 @@ fn tls_acceptor(identity: &Identity) -> Result<TlsAcceptor> {
 }
 
 /// Read one length-prefixed `CastMessage`. Shared with the sender, which has no outbound task.
-async fn read_message<S: AsyncRead + Unpin>(stream: &mut S) -> Result<CastMessage> {
+pub(crate) async fn read_message<S: AsyncRead + Unpin>(stream: &mut S) -> Result<CastMessage> {
     let mut len_buf = [0u8; 4];
     stream.read_exact(&mut len_buf).await?;
     let len = u32::from_be_bytes(len_buf) as usize;
