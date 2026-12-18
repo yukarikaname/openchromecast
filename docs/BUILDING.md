@@ -47,3 +47,18 @@ The APK supports arm64-v8a and x86_64. The Android package is
 
 `android/publish.py` uploads an AAB, store text and images through Google Play's API. See
 [packaging/README.md](../android/packaging/README.md) for credentials, image regeneration and publishing.
+
+## crates.io
+
+A tag publishes the crate after the GitHub release, using [Trusted Publishing](https://crates.io/docs/trusted-publishing):
+the workflow exchanges its OIDC identity for a 30-minute token, so the repository stores no registry
+secret. crates.io has to know the workflow, so its crate settings need one entry:
+
+| Field | Value |
+|---|---|
+| Repository | `yukarikaname/openchromecast` |
+| Workflow filename | `release.yml` |
+| Environment | `crates-io` |
+
+A version that is already on the registry is skipped, so a tag cut for the binaries alone still works.
+To publish by hand instead, `cargo publish --locked` after `cargo login` does the same job.
