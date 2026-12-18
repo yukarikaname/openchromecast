@@ -8,7 +8,7 @@ repository = "https://github.com/yukarikaname/openchromecast"
 readme = "README.md"
 documentation = "https://docs.rs/openchromecast"
 keywords = ["chromecast", "google-cast", "cast", "receiver", "streaming"]
-categories = ["multimedia::streaming"]
+categories = ["multimedia", "network-programming", "command-line-utilities"]
 # Two binaries, and the receiver is the one `cargo run` means; the sniffer is a tool and needs --bin.
 default-run = "openchromecast"
 
