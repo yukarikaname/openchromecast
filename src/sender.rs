@@ -363,12 +363,15 @@ impl Session {
             payload["resumeState"] = json!("PLAYBACK_START");
         }
         let answer = self.call(NS_MEDIA, &transport, payload).await?;
-        if matches!(action, ControlAction::Status) {
+        // A STOP answer already says IDLE, and re-asking would race the session teardown.
+        if matches!(action, ControlAction::Status | ControlAction::Stop) {
             print_media_status(&answer);
             return Ok(());
         }
-        // The command's own MEDIA_STATUS is the state from before the command was applied, which reads
-        // as "pause did nothing". Ask once more so what gets printed is what the receiver is doing now.
+        // The receiver applies a command through its player, and the player's state snapshot updates
+        // asynchronously (mpv emits the property change after the fact), so an immediate status read is
+        // the old state and looks like the command did nothing. Give it a beat, then ask.
+        tokio::time::sleep(Duration::from_millis(400)).await;
         let fresh = self
             .call(NS_MEDIA, &transport, json!({"type": "GET_STATUS"}))
             .await?;
