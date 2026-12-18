@@ -119,34 +119,23 @@ async fn handle_connection(tcp: TcpStream, peer: SocketAddr, shared: Shared) -> 
     drop(tx);
     let _ = writer.await;
 
-    // Drop this connection's claim on the session it was bound to. Only stop
-    // playback when the LAST connection to the session is gone: senders (VLC
-    // auto-advance) re-open a new transport with the same session id before
-    // closing the old one, so a single transport close must not kill playback.
-    let teardown = {
+    // Drop this connection's claim on its session, but keep playing: a cast outlives its sender.
+    // Closing the YouTube app does not stop a real Chromecast either - only an explicit STOP or the
+    // end of the media does. A one-shot sender (the CLI) would otherwise kill its own cast on exit.
+    // The count is still kept so the log can say when nobody is attached any more.
+    {
         let mut st = shared.state.lock().await;
-        let mut do_teardown = false;
         if let Some(t) = &transport {
             if let Some(n) = st.session_connections.get_mut(t) {
                 *n = n.saturating_sub(1);
             }
             if st.session_connections.get(t).copied().unwrap_or(0) == 0 {
                 st.session_connections.remove(t);
-            }
-            if st.session.as_ref().is_some_and(|s| s.id == *t)
-                && st.session_connections.get(t).copied().unwrap_or(0) == 0
-            {
-                do_teardown = true;
+                if st.session.as_ref().is_some_and(|s| s.id == *t) {
+                    info!("session has no senders attached; playback continues");
+                }
             }
         }
-        if do_teardown {
-            st.session = None;
-        }
-        do_teardown
-    };
-    if teardown {
-        info!("session no longer has any connections; stopping playback");
-        let _ = shared.player.stop().await;
     }
 
     info!("connection {peer} closed");
@@ -167,7 +156,7 @@ fn tls_acceptor(identity: &Identity) -> Result<TlsAcceptor> {
     Ok(TlsAcceptor::from(Arc::new(config)))
 }
 
-/// Read one length-prefixed `CastMessage`.
+/// Read one length-prefixed `CastMessage`. Shared with the sender, which has no outbound task.
 async fn read_message<S: AsyncRead + Unpin>(stream: &mut S) -> Result<CastMessage> {
     let mut len_buf = [0u8; 4];
     stream.read_exact(&mut len_buf).await?;
