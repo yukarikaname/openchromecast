@@ -7,11 +7,13 @@ import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
@@ -62,6 +64,19 @@ class ReceiverPlayer(private val context: Context) {
   // A stream the player refused before it could raise a playback error of its own.
   private var loadError: String? = null
   private var details: String? = null
+  private var streaming = false
+  private var retries = 0
+  // Waiting to try a stream again. The cast goes on as far as a sender and the window are concerned.
+  private var reconnecting = false
+  private val reconnect =
+    object : Runnable {
+      override fun run() {
+        reconnecting = false
+        // A live stream's old position is what the server no longer has; anything else resumes in place.
+        if (player.isCurrentMediaItemLive) player.seekToDefaultPosition()
+        player.prepare()
+      }
+    }
   private val progressReporter =
     object : Runnable {
       override fun run() = report()
@@ -87,6 +102,8 @@ class ReceiverPlayer(private val context: Context) {
       val json = JSONObject(spec)
       title = if (json.isNull("title")) null else json.optString("title").ifEmpty { null }
       details = null
+      streaming = false
+      cancelReconnect()
       val item =
         MediaItem.Builder()
           .setUri(json.getString("url"))
@@ -96,6 +113,7 @@ class ReceiverPlayer(private val context: Context) {
       try {
         val source = item.localConfiguration
         if (source != null && Util.inferContentType(source.uri) == C.CONTENT_TYPE_HLS) {
+          streaming = true
           // Look inside the stream for its tracks instead of trusting the playlist's CODECS line, which
           // leaves the picture out when it is missing or names the video in a way ExoPlayer does not know.
           player.setMediaSource(
@@ -136,6 +154,7 @@ class ReceiverPlayer(private val context: Context) {
   fun stop() =
     onMain {
       loadError = null
+      cancelReconnect()
       player.stop()
       player.clearMediaItems()
       hasVideo.value = false
@@ -159,6 +178,7 @@ class ReceiverPlayer(private val context: Context) {
   fun release() =
     onMain {
       main.removeCallbacks(progressReporter)
+      cancelReconnect()
       player.release()
     }
 
@@ -166,7 +186,11 @@ class ReceiverPlayer(private val context: Context) {
     object : Player.Listener {
       override fun onPlaybackStateChanged(playbackState: Int) = report()
 
-      override fun onIsPlayingChanged(isPlaying: Boolean) = report()
+      // Media that plays, not merely a prepared stream, is what ends a run of failures.
+      override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) retries = 0
+        report()
+      }
 
       // The stream itself says whether there is a picture. The sender's content type does not: HLS, which is
       // how Home Assistant casts a camera, is an application/ type whatever it carries.
@@ -190,8 +214,15 @@ class ReceiverPlayer(private val context: Context) {
 
       override fun onEvents(player: Player, events: Player.Events) = report()
 
-      override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+      override fun onPlayerError(error: PlaybackException) {
         Log.e(Tag, "playback error", error)
+        // A camera's server keeps only its last few seconds, so one network hiccup is enough to ask for a
+        // segment that is gone. The stream itself is still there: go back to it at its live edge.
+        if (streaming && isRecoverable(error) && retries < RetryDelaysMs.size) {
+          reconnecting = true
+          main.postDelayed(reconnect, RetryDelaysMs[retries++])
+          Log.i(Tag, "reconnecting, attempt $retries: ${describe(error)}")
+        }
         report()
       }
     }
@@ -202,11 +233,37 @@ class ReceiverPlayer(private val context: Context) {
     player.addListener(listener)
   }
 
+  private fun cancelReconnect() {
+    main.removeCallbacks(reconnect)
+    reconnecting = false
+    retries = 0
+  }
+
+  private fun isRecoverable(error: PlaybackException) =
+    when (error.errorCode) {
+      PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW,
+      PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+      PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+      PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+      PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> true
+      else -> false
+    }
+
+  /** The error for a person: which answer, to which file. Never the address, which can carry a token. */
+  private fun describe(error: PlaybackException): String {
+    val refused =
+      generateSequence<Throwable>(error) { it.cause }
+        .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+        .firstOrNull() ?: return error.errorCodeName
+    return "the server answered ${refused.responseCode} for ${refused.dataSpec.uri.lastPathSegment}"
+  }
+
   /** The whole status, because a sender reads one and the receiver keeps one. */
   private fun report() {
+    val failure = if (reconnecting) null else player.playerError
     val state =
       when (player.playbackState) {
-        Player.STATE_IDLE -> "IDLE"
+        Player.STATE_IDLE -> if (reconnecting) "BUFFERING" else "IDLE"
         Player.STATE_BUFFERING -> "BUFFERING"
         Player.STATE_READY -> if (player.isPlaying) "PLAYING" else "PAUSED"
         Player.STATE_ENDED -> "ENDED"
@@ -217,7 +274,7 @@ class ReceiverPlayer(private val context: Context) {
       lastLogged = state
     }
     // A fresh load is IDLE for a moment; only an ending or a failure puts the cards back.
-    if (player.playerError != null || state == "ENDED") {
+    if (failure != null || state == "ENDED") {
       hasVideo.value = false
     }
     val current =
@@ -226,7 +283,7 @@ class ReceiverPlayer(private val context: Context) {
         state = state,
         position = player.currentPosition / 1000f,
         duration = if (player.duration > 0) player.duration / 1000f else 0f,
-        error = loadError ?: player.playerError?.let { "Cannot play: ${it.errorCodeName}" },
+        error = loadError ?: failure?.let { "Cannot play: ${describe(it)}" },
         details = details,
       )
     now.value = current
@@ -237,7 +294,7 @@ class ReceiverPlayer(private val context: Context) {
         .put("duration", current.duration.toDouble())
         .put("volume", player.volume.toDouble())
         .put("muted", player.volume == 0f)
-        .put("error", (loadError ?: player.playerError) != null)
+        .put("error", (loadError ?: failure) != null)
     nativeStatus(json.toString())
     // Cast senders estimate between status packets, but Android otherwise reports a new position only
     // when the player changes state. One packet a second also resynchronises their estimated seek bar.
@@ -248,6 +305,8 @@ class ReceiverPlayer(private val context: Context) {
   private companion object {
     const val Tag = "OpenChromecast"
     const val ProgressIntervalMs = 1000L
+    /** About half a minute in all: past that a Home Assistant stream has expired and has to be cast again. */
+    val RetryDelaysMs = longArrayOf(500, 1000, 2000, 4000, 8000, 15000)
     @JvmStatic external fun nativeStatus(status: String)
   }
 }

@@ -15,6 +15,8 @@
 - HLS casts, which is how Home Assistant sends a camera, no longer crash the Android receiver, and show their
   picture: the stream's own tracks decide, not the sender's content type or the playlist's `CODECS` line.
 - A cast without a title is no longer called "null".
+- An HLS cast on Android reconnects at the live edge after a dropped connection or a segment the server no
+  longer has, instead of ending. If it cannot, the window says what the server answered.
 
 ## [1.2.1](https://github.com/yukarikaname/openchromecast/releases/tag/v1.2.1) — 2026-12-18
 
