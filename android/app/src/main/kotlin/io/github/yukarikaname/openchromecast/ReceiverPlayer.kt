@@ -9,7 +9,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +30,7 @@ import org.json.JSONObject
  * ExoPlayer only answers on the thread that built it, and the receiver's commands arrive on a JNI thread
  * that is not this one, so every entry point hops to the main thread first.
  */
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 class ReceiverPlayer(private val context: Context) {
   /** What the window and the notification say. */
   data class NowPlaying(
@@ -34,19 +40,28 @@ class ReceiverPlayer(private val context: Context) {
     val duration: Float,
     /** Why the last cast is not playing, for the person in front of the screen. */
     val error: String? = null,
+    /** What the stream holds, so a cast without a picture explains itself. */
+    val details: String? = null,
   )
 
   private val main = Handler(Looper.getMainLooper())
   // A cast is played with the screen off, which is the point of a receiver: keep the CPU and the network
   // awake for as long as there is something to play, and let the foreground service keep the process.
   private val player: ExoPlayer =
-    ExoPlayer.Builder(context).build().apply { setWakeMode(C.WAKE_MODE_NETWORK) }
+    ExoPlayer.Builder(
+        context,
+        // A tablet's first decoder may refuse a camera's size or profile that its next one takes.
+        DefaultRenderersFactory(context).setEnableDecoderFallback(true),
+      )
+      .build()
+      .apply { setWakeMode(C.WAKE_MODE_NETWORK) }
   private val hasVideo = MutableStateFlow(false)
   private val now = MutableStateFlow<NowPlaying?>(null)
   private var title: String? = null
   private var lastLogged: String? = null
   // A stream the player refused before it could raise a playback error of its own.
   private var loadError: String? = null
+  private var details: String? = null
   private val progressReporter =
     object : Runnable {
       override fun run() = report()
@@ -70,7 +85,8 @@ class ReceiverPlayer(private val context: Context) {
     onMain {
       Log.i(Tag, "load $spec")
       val json = JSONObject(spec)
-      title = json.optString("title").ifEmpty { null }
+      title = if (json.isNull("title")) null else json.optString("title").ifEmpty { null }
+      details = null
       val item =
         MediaItem.Builder()
           .setUri(json.getString("url"))
@@ -78,7 +94,18 @@ class ReceiverPlayer(private val context: Context) {
           .build()
       loadError = null
       try {
-        player.setMediaItem(item)
+        val source = item.localConfiguration
+        if (source != null && Util.inferContentType(source.uri) == C.CONTENT_TYPE_HLS) {
+          // Look inside the stream for its tracks instead of trusting the playlist's CODECS line, which
+          // leaves the picture out when it is missing or names the video in a way ExoPlayer does not know.
+          player.setMediaSource(
+            HlsMediaSource.Factory(DefaultDataSource.Factory(context))
+              .setAllowChunklessPreparation(false)
+              .createMediaSource(item)
+          )
+        } else {
+          player.setMediaItem(item)
+        }
         // Only seek when asked to: a live stream starts at its live edge, and zero is its oldest segment.
         val position = (json.optDouble("position", 0.0) * 1000).toLong()
         if (position > 0) player.seekTo(position)
@@ -144,7 +171,21 @@ class ReceiverPlayer(private val context: Context) {
       // The stream itself says whether there is a picture. The sender's content type does not: HLS, which is
       // how Home Assistant casts a camera, is an application/ type whatever it carries.
       override fun onTracksChanged(tracks: Tracks) {
-        if (!tracks.isEmpty) hasVideo.value = tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+        if (tracks.isEmpty) return
+        val shown = tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+        val video =
+          tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }?.getTrackFormat(0)?.let {
+            "${it.sampleMimeType} ${it.width}x${it.height} ${it.codecs.orEmpty()}".trim()
+          }
+        details =
+          when {
+            video == null -> "Sound only: this stream has no video"
+            !shown -> "This device cannot show this video: $video"
+            else -> video
+          }
+        Log.i(Tag, "tracks: $details")
+        hasVideo.value = shown
+        report()
       }
 
       override fun onEvents(player: Player, events: Player.Events) = report()
@@ -186,6 +227,7 @@ class ReceiverPlayer(private val context: Context) {
         position = player.currentPosition / 1000f,
         duration = if (player.duration > 0) player.duration / 1000f else 0f,
         error = loadError ?: player.playerError?.let { "Cannot play: ${it.errorCodeName}" },
+        details = details,
       )
     now.value = current
     val json =

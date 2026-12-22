@@ -13,6 +13,7 @@ data class ReceiverState(
   val port: Int = 8009,
   val running: Boolean = false,
   val startWithOs: Boolean = false,
+  val openOnCast: Boolean = false,
   val cast: CastInfo? = null,
 )
 
@@ -33,6 +34,10 @@ class ReceiverViewModel : ViewModel() {
 
   fun setStartWithOs(enabled: Boolean) {
     state = state.copy(startWithOs = enabled)
+  }
+
+  fun setOpenOnCast(enabled: Boolean) {
+    state = state.copy(openOnCast = enabled)
   }
 
   fun setCast(cast: CastInfo?) {

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Open when casting** (Android): with the "appear on top" permission, a cast with a picture brings the
+  window up from the background and gives the screen back when it ends. Off until the owner allows it.
+- The Android window says what a stream holds, or why it is not playing, and the notification opens it.
+
+### Fixed
+
+- The Android receiver keeps one Cast id between starts. A new one each time made Home Assistant list the
+  same device again on every start.
+- HLS casts, which is how Home Assistant sends a camera, no longer crash the Android receiver, and show their
+  picture: the stream's own tracks decide, not the sender's content type or the playlist's `CODECS` line.
+- A cast without a title is no longer called "null".
+
 ## [1.2.1](https://github.com/yukarikaname/openchromecast/releases/tag/v1.2.1) — 2026-12-18
 
 The first release whose desktop and Android binaries carry the sender CLI and the continue-after-sender
