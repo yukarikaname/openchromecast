@@ -60,7 +60,10 @@ class MainActivity : ComponentActivity() {
         val state =
           receiver.state.copy(
             running = running,
-            cast = if (running) current?.title?.let { title -> CastInfo(title, current.state) } else null,
+            cast =
+              current
+                ?.takeIf { running && (it.title != null || it.error != null) }
+                ?.let { CastInfo(it.title ?: "Untitled stream", it.error ?: it.state) },
           )
         val video by app.player.video.collectAsStateWithLifecycle()
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

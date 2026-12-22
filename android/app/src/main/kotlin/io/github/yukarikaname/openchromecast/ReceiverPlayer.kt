@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,8 @@ class ReceiverPlayer(private val context: Context) {
     val state: String,
     val position: Float,
     val duration: Float,
+    /** Why the last cast is not playing, for the person in front of the screen. */
+    val error: String? = null,
   )
 
   private val main = Handler(Looper.getMainLooper())
@@ -43,7 +46,7 @@ class ReceiverPlayer(private val context: Context) {
   private var title: String? = null
   private var lastLogged: String? = null
   // A stream the player refused before it could raise a playback error of its own.
-  private var loadFailed = false
+  private var loadError: String? = null
   private val progressReporter =
     object : Runnable {
       override fun run() = report()
@@ -73,7 +76,7 @@ class ReceiverPlayer(private val context: Context) {
           .setUri(json.getString("url"))
           .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
           .build()
-      loadFailed = false
+      loadError = null
       try {
         player.setMediaItem(item)
         // Only seek when asked to: a live stream starts at its live edge, and zero is its oldest segment.
@@ -86,7 +89,7 @@ class ReceiverPlayer(private val context: Context) {
         // ExoPlayer throws here for a format it has no module for. This is the main thread, so letting it
         // go would take the receiver down with the cast; the sender gets a failed load instead.
         Log.e(Tag, "cannot load", error)
-        loadFailed = true
+        loadError = "This stream format is not supported"
         player.stop()
         player.clearMediaItems()
         hasVideo.value = false
@@ -105,7 +108,7 @@ class ReceiverPlayer(private val context: Context) {
 
   fun stop() =
     onMain {
-      loadFailed = false
+      loadError = null
       player.stop()
       player.clearMediaItems()
       hasVideo.value = false
@@ -137,6 +140,12 @@ class ReceiverPlayer(private val context: Context) {
       override fun onPlaybackStateChanged(playbackState: Int) = report()
 
       override fun onIsPlayingChanged(isPlaying: Boolean) = report()
+
+      // The stream itself says whether there is a picture. The sender's content type does not: HLS, which is
+      // how Home Assistant casts a camera, is an application/ type whatever it carries.
+      override fun onTracksChanged(tracks: Tracks) {
+        if (!tracks.isEmpty) hasVideo.value = tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+      }
 
       override fun onEvents(player: Player, events: Player.Events) = report()
 
@@ -176,6 +185,7 @@ class ReceiverPlayer(private val context: Context) {
         state = state,
         position = player.currentPosition / 1000f,
         duration = if (player.duration > 0) player.duration / 1000f else 0f,
+        error = loadError ?: player.playerError?.let { "Cannot play: ${it.errorCodeName}" },
       )
     now.value = current
     val json =
@@ -185,7 +195,7 @@ class ReceiverPlayer(private val context: Context) {
         .put("duration", current.duration.toDouble())
         .put("volume", player.volume.toDouble())
         .put("muted", player.volume == 0f)
-        .put("error", loadFailed || player.playerError != null)
+        .put("error", (loadError ?: player.playerError) != null)
     nativeStatus(json.toString())
     // Cast senders estimate between status packets, but Android otherwise reports a new position only
     // when the player changes state. One packet a second also resynchronises their estimated seek bar.
