@@ -75,7 +75,8 @@ class ReceiverService : Service() {
           acquire()
         }
 
-    running = nativeStart(Port, ReceiverPreferences(application).receiverName(), player)
+    val preferences = ReceiverPreferences(application)
+    running = nativeStart(Port, preferences.receiverName(), preferences.deviceId, player)
     runningState.value = running
     // Android 15 forbids launching a mediaPlayback service from BOOT_COMPLETED. Advertising is a
     // connectedDevice service; update() adds mediaPlayback only when a sender supplies media.
@@ -172,7 +173,8 @@ class ReceiverService : Service() {
     private const val ActionToggle = "io.github.yukarikaname.openchromecast.TOGGLE"
 
     /** Start the receiver; true when it is up (idempotent, the system may start us twice). */
-    @JvmStatic private external fun nativeStart(port: Int, name: String, player: Any): Boolean
+    @JvmStatic
+    private external fun nativeStart(port: Int, name: String, deviceId: String, player: Any): Boolean
 
     /** Stop it and wait for its thread. */
     @JvmStatic private external fun nativeStop(): Boolean

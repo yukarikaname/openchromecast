@@ -42,6 +42,8 @@ class ReceiverPlayer(private val context: Context) {
   private val now = MutableStateFlow<NowPlaying?>(null)
   private var title: String? = null
   private var lastLogged: String? = null
+  // A stream the player refused before it could raise a playback error of its own.
+  private var loadFailed = false
   private val progressReporter =
     object : Runnable {
       override fun run() = report()
@@ -71,11 +73,24 @@ class ReceiverPlayer(private val context: Context) {
           .setUri(json.getString("url"))
           .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
           .build()
-      player.setMediaItem(item)
-      player.prepare()
-      player.seekTo((json.optDouble("position", 0.0) * 1000).toLong())
-      player.playWhenReady = json.optBoolean("autoplay", true)
-      hasVideo.value = json.optBoolean("video", false)
+      loadFailed = false
+      try {
+        player.setMediaItem(item)
+        // Only seek when asked to: a live stream starts at its live edge, and zero is its oldest segment.
+        val position = (json.optDouble("position", 0.0) * 1000).toLong()
+        if (position > 0) player.seekTo(position)
+        player.prepare()
+        player.playWhenReady = json.optBoolean("autoplay", true)
+        hasVideo.value = json.optBoolean("video", false)
+      } catch (error: RuntimeException) {
+        // ExoPlayer throws here for a format it has no module for. This is the main thread, so letting it
+        // go would take the receiver down with the cast; the sender gets a failed load instead.
+        Log.e(Tag, "cannot load", error)
+        loadFailed = true
+        player.stop()
+        player.clearMediaItems()
+        hasVideo.value = false
+      }
       report()
     }
 
@@ -90,6 +105,7 @@ class ReceiverPlayer(private val context: Context) {
 
   fun stop() =
     onMain {
+      loadFailed = false
       player.stop()
       player.clearMediaItems()
       hasVideo.value = false
@@ -169,7 +185,7 @@ class ReceiverPlayer(private val context: Context) {
         .put("duration", current.duration.toDouble())
         .put("volume", player.volume.toDouble())
         .put("muted", player.volume == 0f)
-        .put("error", player.playerError != null)
+        .put("error", loadFailed || player.playerError != null)
     nativeStatus(json.toString())
     // Cast senders estimate between status packets, but Android otherwise reports a new position only
     // when the player changes state. One packet a second also resynchronises their estimated seek bar.

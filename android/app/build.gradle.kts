@@ -95,6 +95,8 @@ dependencies {
   implementation("androidx.compose.animation:animation")
   // The player: Android has no mpv, so ExoPlayer is what the receiver drives.
   implementation(libs.androidx.media3.exoplayer)
+  // HLS is its own module, and Home Assistant casts its cameras as HLS.
+  implementation(libs.androidx.media3.exoplayer.hls)
   implementation(libs.androidx.media3.ui)
   implementation(libs.androidx.media3.session)
   // Tooling
