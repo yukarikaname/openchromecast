@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
+
+Android is versionCode 5 / versionName 1.3.0.
 
 ### Added
 
