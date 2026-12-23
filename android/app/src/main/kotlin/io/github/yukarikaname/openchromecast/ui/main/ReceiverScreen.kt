@@ -142,7 +142,7 @@ fun ReceiverScreen(
             )
             SwitchCard(
               "Open when casting",
-              "Show the picture over other apps; Android asks you to allow it",
+              "Wake the screen and show the picture over other apps; Android asks you to allow it",
               state.openOnCast,
               onOpenOnCastChange,
               isTelevision,
@@ -166,7 +166,7 @@ fun ReceiverScreen(
           )
           SwitchCard(
             "Open when casting",
-            "Show the picture over other apps; Android asks you to allow it",
+            "Wake the screen and show the picture over other apps; Android asks you to allow it",
             state.openOnCast,
             onOpenOnCastChange,
             isTelevision,

@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.IBinder
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.ServiceCompat
@@ -57,7 +58,14 @@ class ReceiverService : Service() {
         .distinctUntilChangedBy { listOf(it?.title, it?.state, it?.duration, it?.error) }
         .collect { update(it) }
     }
-    scope.launch { player.video.collect { video -> if (video) showWindow() } }
+    scope.launch {
+      player.video.collect { video ->
+        if (video) {
+          wakeScreen()
+          showWindow()
+        }
+      }
+    }
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -90,6 +98,23 @@ class ReceiverService : Service() {
       ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
     )
     return START_STICKY
+  }
+
+  /**
+   * Turn the screen on for a cast with a picture, under the same permission as opening the window. The
+   * window keeps it on from there, so this only has to last until the window is up. The flags are
+   * deprecated in favour of setTurnScreenOn, which a window that was already open does not always honour.
+   */
+  @Suppress("DEPRECATION")
+  private fun wakeScreen() {
+    val power = getSystemService(PowerManager::class.java)
+    if (!running || power.isInteractive || !Settings.canDrawOverlays(this)) return
+    power
+      .newWakeLock(
+        PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+        "openchromecast:cast",
+      )
+      .acquire(WakeMs)
   }
 
   /**
@@ -200,6 +225,7 @@ class ReceiverService : Service() {
 
     private const val Channel = "receiver"
     private const val NotificationId = 1
+    private const val WakeMs = 10_000L
     private const val Port = 8009
     private const val ActionToggle = "io.github.yukarikaname.openchromecast.TOGGLE"
 

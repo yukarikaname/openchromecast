@@ -53,7 +53,8 @@ as if you had opened that link yourself.
   nothing to display.
 - **Appear on top** — optional, and off until you allow it: to open the window when a cast has a
   picture. Nothing is drawn over other apps.
-- **Wake lock** — to keep the network alive while something is playing.
+- **Wake lock** — to keep the network alive while something is playing, and to turn the screen on for a
+  cast with a picture if you allowed "Appear on top".
 
 There is no access to camera, microphone, contacts, location, files or the clipboard.
 
