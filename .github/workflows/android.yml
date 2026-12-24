@@ -1,6 +1,14 @@
 name: Android
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/android.yml"
   pull_request:
     paths:
       - "android/**"
@@ -25,6 +33,16 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Cache Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       # ubuntu-latest already provides the SDK. setup-android currently asks for the removed "tools"
       # package with the newest command-line tools, before this workflow can install anything else.
       # The receiver is the same crate the desktop binary runs; the Android build only needs the NDK's
@@ -38,7 +56,9 @@ jobs:
           export PATH="$(dirname "$SDKMANAGER"):$PATH"
           yes | sdkmanager --licenses > /dev/null
           # The 37.1 platform is the one Compose 1.13 asks for; the minor versions are separate packages.
-          sdkmanager --install "platforms;android-37.1" "ndk;29.0.14206865" > /dev/null
+          sdkmanager --install "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865" > /dev/null
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
 
       - name: Rust toolchain
@@ -46,8 +66,7 @@ jobs:
         with:
           targets: aarch64-linux-android,x86_64-linux-android
 
-      - name: Native receiver
-        run: android/build-rust.sh
+      - uses: Swatinem/rust-cache@v2.9.3
 
       # A pull request builds without a key - it is a compile check, not a release. A manual run signs,
       # because the upload key is what Play accepts. Tag builds live in release.yml instead.
@@ -68,9 +87,8 @@ jobs:
           keyPassword=$KEY_PASSWORD
           EOF
 
-      - name: Gradle
-        working-directory: android
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:bundleRelease
+      - name: Build and check
+        run: bash android/check.sh all
 
       - name: Debug artifact
         uses: actions/upload-artifact@v7.0.2

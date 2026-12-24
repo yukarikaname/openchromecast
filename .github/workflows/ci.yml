@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     name: build (${{ matrix.os }})
@@ -35,16 +39,16 @@ jobs:
             libxdo-dev
 
       - name: Set up Go (for nFPM)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
         uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
           cache: false
 
       - name: Install nFPM
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
         run: |
-          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - uses: Swatinem/rust-cache@v2.9.3
@@ -53,19 +57,21 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Clippy
-        run: cargo clippy --all-targets
+        run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Build (release)
-        run: cargo build --release
+        run: cargo build --release --locked
 
       - name: Test
-        run: cargo test --release
+        run: cargo test --release --locked
 
       # --- Package the SAME artifacts the Release workflow ships, so a CI
-      #     artifact is byte-for-byte the same thing a release produces. ---
+      #     artifact is byte-for-byte the same thing a release produces. Pull
+      #     requests only build and test: fetching portable mpv and nFPM on
+      #     every PR was minutes of network for artifacts nobody downloads. ---
 
       - name: Bundle portable mpv (macOS, self-contained)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && github.event_name != 'pull_request'
         run: |
           # Make a portable mpv so macOS users do not install it. Best-effort:
           # if bundling fails the step warns but CI continues and the .app
@@ -77,7 +83,7 @@ jobs:
             || echo "!! mpv bundling failed; .app will rely on a system mpv"
 
       - name: Package macOS (.app, ad-hoc signed, zipped)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && github.event_name != 'pull_request'
         # CI builds with the host default target (aarch64-apple-darwin on
         # macos-latest), so the binary lives in target/release, not under the
         # explicit target dir the Release workflow uses.
@@ -86,44 +92,23 @@ jobs:
         run: bash scripts/package-macos.sh dist/openchromecast-macos.app.zip
 
       - name: Package Windows (zip, self-contained mpv)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
         shell: pwsh
-        run: |
-          # Self-contained: fetch a portable mpv into the package so users do
-          # not have to install anything. Best-effort: if the fetch fails, the
-          # artifact still ships and falls back to a system mpv.
-          try {
-            winget install --id mpv-player.mpv-CI.MSVC --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
-            New-Item -ItemType Directory -Force dist/stage/mpv | Out-Null
-            $mpvDir = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter mpv.exe -ErrorAction Stop | Select-Object -First 1).DirectoryName
-            Get-ChildItem $mpvDir -File | Where-Object { $_.Name -ne 'mpv.pdb' } | Copy-Item -Destination dist/stage/mpv/
-            Write-Host "Bundled mpv -> dist/stage/mpv/ ($mpvDir)"
-          } catch {
-            Write-Warning "Could not bundle mpv ($_) - artifact will rely on system mpv."
-          }
-          New-Item -ItemType Directory -Force dist/stage | Out-Null
-          Copy-Item target/release/openchromecast.exe dist/stage/
-          Compress-Archive -Path dist/stage -DestinationPath dist/openchromecast-windows.zip
+        run: pwsh scripts/package-windows.ps1 -Binary target/release/openchromecast.exe -Output dist/openchromecast-windows.zip
 
       - name: Package Linux (.deb, .rpm)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
         run: |
           set -euo pipefail
-          version=$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
           case "$(uname -m)" in
-            x86_64)  GOARCH=amd64; arch=x86_64 ;;
-            aarch64) GOARCH=arm64; arch=arm64 ;;
+            x86_64)  goarch=amd64; arch=x86_64 ;;
+            aarch64) goarch=arm64; arch=arm64 ;;
             *) echo "unsupported architecture: $(uname -m)"; exit 1 ;;
           esac
-          mkdir -p dist/stage
-          cp target/release/openchromecast dist/stage/
-          export GOARCH VERSION="$version"
-          nfpm package --config packaging/nfpm.yaml --packager deb \
-            --target "dist/openchromecast-linux-${arch}.deb"
-          nfpm package --config packaging/nfpm.yaml --packager rpm \
-            --target "dist/openchromecast-linux-${arch}.rpm"
+          bash scripts/package-linux.sh target/release/openchromecast "openchromecast-linux-${arch}" "$goarch"
 
       - name: Upload packaged artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: openchromecast-${{ runner.os }}
