@@ -13,6 +13,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Off until the owner grants it: what lets a cast open the window from the background. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Turns the screen on for a cast, and keeps the network awake while one plays. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- A television has no touchscreen and a limited launcher: without these two the app is filtered out of
          the TV listing entirely. Leanback is optional so the same APK still installs on a phone. -->
@@ -38,6 +42,7 @@
         android:theme="@style/Theme.OpenChromecast">
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTask"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

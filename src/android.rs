@@ -20,13 +20,15 @@ struct Running {
 
 static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
 
-/// Start the receiver on `port`, with `name` as the device a Cast picker shows.
+/// Start the receiver on `port`, with `name` as the device a Cast picker shows and `device_id` as the
+/// stable id senders recognise it by.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_io_github_yukarikaname_openchromecast_ReceiverService_nativeStart(
     mut env: EnvUnowned,
     _class: JClass,
     port: jint,
     name: JString,
+    device_id: JString,
     player: JObject,
 ) -> jboolean {
     env.with_env(|env| -> jni::errors::Result<jboolean> {
@@ -34,6 +36,7 @@ pub extern "system" fn Java_io_github_yukarikaname_openchromecast_ReceiverServic
             .mutf8_chars(env)
             .map(|value| value.to_string())
             .unwrap_or_default();
+        let device_id: String = device_id.mutf8_chars(env)?.to_string();
 
         let Ok(mut running) = RUNNING.lock() else {
             return Ok(JNI_FALSE);
@@ -50,6 +53,8 @@ pub extern "system" fn Java_io_github_yukarikaname_openchromecast_ReceiverServic
             "none".to_string(),
             "--friendly-name".to_string(),
             name,
+            "--device-id".to_string(),
+            device_id,
         ];
         let Ok(cli) = crate::config::Cli::try_parse_from(&args) else {
             return Ok(JNI_FALSE);

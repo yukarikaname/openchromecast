@@ -23,7 +23,8 @@ impl MediaInfo {
             "streamType": self.stream_type,
         });
         if let Some(duration) = duration {
-            media["duration"] = json!(duration);
+            // Null and not left out for a live stream: a sender keeps the last length it heard.
+            media["duration"] = json!((duration > 0.0).then_some(duration));
         }
         if let Some(metadata) = &self.metadata {
             media["metadata"] = metadata.clone();

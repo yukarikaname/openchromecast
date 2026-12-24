@@ -14,8 +14,8 @@ fun PlayerSurface(player: ReceiverPlayer, modifier: Modifier = Modifier) {
     modifier = modifier,
     factory = { context ->
       PlayerView(context).apply {
+        setBackgroundColor(android.graphics.Color.BLACK)
         useController = false
-        keepScreenOn = true
         player.bind(this)
       }
     },

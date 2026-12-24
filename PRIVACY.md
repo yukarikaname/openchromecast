@@ -32,8 +32,10 @@ It is a foreground-service notification; the app cannot run the receiver without
 
 ## What is stored
 
-Nothing is stored on the device beyond the app's own installation. No settings, no history, no
-cache of what was played, no cookies.
+The app's own settings - the receiver's name, whether it starts with the device - and one random id,
+made on first start, that lets a sender recognise this receiver again. The id is announced on the
+local network and says nothing about the device or its owner. No history, no cache of what was played,
+no cookies.
 
 ## What is shared
 
@@ -49,7 +51,10 @@ as if you had opened that link yourself.
   the background, and to keep playing audio.
 - **Notifications** — to show the receiver notification. Without it the foreground service has
   nothing to display.
-- **Wake lock** — to keep the network alive while something is playing.
+- **Appear on top** — optional, and off until you allow it: to open the window when a cast has a
+  picture. Nothing is drawn over other apps.
+- **Wake lock** — to keep the network alive while something is playing, and to turn the screen on for a
+  cast with a picture if you allowed "Appear on top".
 
 There is no access to camera, microphone, contacts, location, files or the clipboard.
 

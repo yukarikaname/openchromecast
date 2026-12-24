@@ -81,6 +81,7 @@ fun ReceiverScreen(
   state: ReceiverState,
   onRunningChange: (Boolean) -> Unit,
   onStartWithOsChange: (Boolean) -> Unit,
+  onOpenOnCastChange: (Boolean) -> Unit,
   onDeviceNameChange: (String) -> Unit,
   modifier: Modifier = Modifier,
   isTelevision: Boolean = false,
@@ -131,8 +132,21 @@ fun ReceiverScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
           ) {
             StatusCard(state, onRunningChange, isTelevision)
-            StartWithOsCard(state.startWithOs, onStartWithOsChange, isTelevision)
             CastCard(state.cast, isTelevision)
+            SwitchCard(
+              "Start with OS",
+              "Start the receiver when this device boots",
+              state.startWithOs,
+              onStartWithOsChange,
+              isTelevision,
+            )
+            SwitchCard(
+              "Open when casting",
+              "Wake the screen and show the picture over other apps; Android asks you to allow it",
+              state.openOnCast,
+              onOpenOnCastChange,
+              isTelevision,
+            )
           }
           Column(Modifier.weight(1f).verticalScroll(scroll)) { AboutCard(state, isTelevision, onDeviceNameChange) }
         }
@@ -142,8 +156,21 @@ fun ReceiverScreen(
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
           StatusCard(state, onRunningChange, isTelevision)
-          StartWithOsCard(state.startWithOs, onStartWithOsChange, isTelevision)
           CastCard(state.cast, isTelevision)
+          SwitchCard(
+            "Start with OS",
+            "Start the receiver when this device boots",
+            state.startWithOs,
+            onStartWithOsChange,
+            isTelevision,
+          )
+          SwitchCard(
+            "Open when casting",
+            "Wake the screen and show the picture over other apps; Android asks you to allow it",
+            state.openOnCast,
+            onOpenOnCastChange,
+            isTelevision,
+          )
           AboutCard(state, isTelevision, onDeviceNameChange)
         }
       }
@@ -238,7 +265,9 @@ private fun StatusCard(
 }
 
 @Composable
-private fun StartWithOsCard(
+private fun SwitchCard(
+  title: String,
+  detail: String,
   enabled: Boolean,
   onChange: (Boolean) -> Unit,
   isTelevision: Boolean,
@@ -251,12 +280,12 @@ private fun StartWithOsCard(
     ) {
       Column(Modifier.weight(1f)) {
         Text(
-          "Start with OS",
+          title,
           style = MaterialTheme.typography.titleMedium,
           fontSize = if (isTelevision) 24.sp else 20.sp,
         )
         Text(
-          "Start the receiver when this device boots",
+          detail,
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -372,6 +401,7 @@ private fun ReceiverScreenPreview() {
       state = ReceiverState(deviceName = "Pixel (OpenCast Receiver)", running = true),
       onRunningChange = {},
       onStartWithOsChange = {},
+      onOpenOnCastChange = {},
       onDeviceNameChange = {},
     )
   }
