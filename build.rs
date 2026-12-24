@@ -6,7 +6,7 @@ fn main() {
         // Guard so `cargo build` still works before the asset exists (it is
         // generated once via `openchromecast --dump-icon-ico assets/icon.ico`).
         if std::path::Path::new("assets/icon.ico").exists() {
-            embed_resource::compile("app.rc", embed_resource::NONE);
+            let _ = embed_resource::compile("app.rc", embed_resource::NONE);
         }
     }
 }
