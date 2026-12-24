@@ -270,10 +270,10 @@ pub fn computer_name() -> String {
         }
     }
     #[cfg(windows)]
-    if let Ok(name) = std::env::var("COMPUTERNAME") {
-        if !name.is_empty() {
-            return name;
-        }
+    if let Ok(name) = std::env::var("COMPUTERNAME")
+        && !name.is_empty()
+    {
+        return name;
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     if let Ok(contents) = std::fs::read_to_string("/etc/hostname") {
