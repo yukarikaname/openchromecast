@@ -1,8 +1,10 @@
 # Changelog
 
-## 1.3.0
+## [1.3.0](https://github.com/yukarikaname/openchromecast/releases/tag/v1.3.0) — 2026-12-24
 
 Android is versionCode 5 / versionName 1.3.0.
+
+Thanks to @trueseat for the Android camera playback and receiver fixes (#3).
 
 ### Added
 

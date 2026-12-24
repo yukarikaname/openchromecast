@@ -286,7 +286,15 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --draft=true
           else
-            gh release create "$tag" --draft --title "$tag" --generate-notes
+            # The changelog's section for this version is the what-changed part; the script appends the
+            # downloads and known limitations every release page carries. A version with no section falls
+            # back to GitHub's generated notes rather than shipping an empty release.
+            notes="$RUNNER_TEMP/release-notes.md"
+            if python3 scripts/release-notes.py "$tag" > "$notes"; then
+              gh release create "$tag" --draft --title "$tag" --notes-file "$notes"
+            else
+              gh release create "$tag" --draft --title "$tag" --generate-notes
+            fi
           fi
           gh release upload "$tag" --clobber dist/*
           gh release edit "$tag" --draft=false
