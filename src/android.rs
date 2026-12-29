@@ -30,6 +30,7 @@ pub extern "system" fn Java_io_github_yukarikaname_openchromecast_ReceiverServic
     name: JString,
     device_id: JString,
     player: JObject,
+    log_path: JString,
 ) -> jboolean {
     env.with_env(|env| -> jni::errors::Result<jboolean> {
         let name: String = name
@@ -37,6 +38,7 @@ pub extern "system" fn Java_io_github_yukarikaname_openchromecast_ReceiverServic
             .map(|value| value.to_string())
             .unwrap_or_default();
         let device_id: String = device_id.mutf8_chars(env)?.to_string();
+        let log_path: String = log_path.mutf8_chars(env)?.to_string();
 
         let Ok(mut running) = RUNNING.lock() else {
             return Ok(JNI_FALSE);
@@ -59,6 +61,7 @@ pub extern "system" fn Java_io_github_yukarikaname_openchromecast_ReceiverServic
         let Ok(cli) = crate::config::Cli::try_parse_from(&args) else {
             return Ok(JNI_FALSE);
         };
+        crate::init_android_tracing(&cli, std::path::Path::new(&log_path));
 
         // The player is Kotlin's, because Android has no mpv to spawn: the receiver talks to it through the
         // bridge, and its listener writes the status back through `nativeStatus`.

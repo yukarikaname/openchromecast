@@ -1,6 +1,12 @@
 # Changelog
 
-## [1.3.1](https://github.com/yukarikaname/openchromecast/releases/tag/v1.3.1) — 2026-12-29
+## [Unreleased]
+
+### Added
+
+- **Android log export.** Android's Rust receiver logs now go to a file beside the Kotlin logs instead of
+  being dropped without a subscriber. The "This device" card has an **Export log** action that shares the
+  combined log through the system chooser, and issue templates ask for it with the sender version.
 
 Android is versionCode 6 / versionName 1.3.1.
 

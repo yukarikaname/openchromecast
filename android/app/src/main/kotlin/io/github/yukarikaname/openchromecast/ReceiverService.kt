@@ -11,7 +11,6 @@ import android.net.wifi.WifiManager
 import android.os.IBinder
 import android.os.PowerManager
 import android.provider.Settings
-import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
@@ -87,7 +86,8 @@ class ReceiverService : Service() {
         }
 
     val preferences = ReceiverPreferences(application)
-    running = nativeStart(Port, preferences.receiverName(), preferences.deviceId, player)
+    running =
+      nativeStart(Port, preferences.receiverName(), preferences.deviceId, player, AppLog.file.absolutePath)
     runningState.value = running
     // Android 15 forbids launching a mediaPlayback service from BOOT_COMPLETED. Advertising is a
     // connectedDevice service; update() adds mediaPlayback only when a sender supplies media.
@@ -130,7 +130,7 @@ class ReceiverService : Service() {
           .putExtra(MainActivity.ForCast, true)
       )
     } catch (error: RuntimeException) {
-      Log.w("OpenChromecast", "cannot open the window for a cast", error)
+      AppLog.w("OpenChromecast", "cannot open the window for a cast", error)
     }
   }
 
@@ -231,7 +231,13 @@ class ReceiverService : Service() {
 
     /** Start the receiver; true when it is up (idempotent, the system may start us twice). */
     @JvmStatic
-    private external fun nativeStart(port: Int, name: String, deviceId: String, player: Any): Boolean
+    private external fun nativeStart(
+      port: Int,
+      name: String,
+      deviceId: String,
+      player: Any,
+      logPath: String,
+    ): Boolean
 
     /** Stop it and wait for its thread. */
     @JvmStatic private external fun nativeStop(): Boolean

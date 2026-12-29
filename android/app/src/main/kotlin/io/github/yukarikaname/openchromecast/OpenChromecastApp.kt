@@ -9,6 +9,7 @@ import android.app.Application
 class OpenChromecastApp : Application() {
   override fun onCreate() {
     super.onCreate()
+    AppLog.init(this)
     // Loaded here and not by the service: the player is a process-wide object now, its first status report
     // happens while the Application is being built, and a report before the library exists is a crash.
     System.loadLibrary("openchromecast")

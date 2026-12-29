@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -112,7 +111,7 @@ class ReceiverPlayer(private val context: Context) {
   /** LOAD: the JSON carries url, position, autoplay, video, title and cover. */
   fun load(spec: String) =
     onMain {
-      Log.i(Tag, "load $spec")
+      AppLog.i(Tag, "load $spec")
       val json = JSONObject(spec)
       title = if (json.isNull("title")) null else json.optString("title").ifEmpty { null }
       details = null
@@ -150,7 +149,7 @@ class ReceiverPlayer(private val context: Context) {
       } catch (error: RuntimeException) {
         // ExoPlayer throws here for a format it has no module for. This is the main thread, so letting it
         // go would take the receiver down with the cast; the sender gets a failed load instead.
-        Log.e(Tag, "cannot load", error)
+        AppLog.e(Tag, "cannot load", error)
         loadError = "This stream format is not supported"
         player.stop()
         player.clearMediaItems()
@@ -249,7 +248,7 @@ class ReceiverPlayer(private val context: Context) {
             !shown -> "This device cannot show this video: $video"
             else -> video
           }
-        Log.i(Tag, "tracks: $details")
+        AppLog.i(Tag, "tracks: $details")
         hasVideo.value = shown
         report()
       }
@@ -257,7 +256,7 @@ class ReceiverPlayer(private val context: Context) {
       override fun onEvents(player: Player, events: Player.Events) = report()
 
       override fun onPlayerError(error: PlaybackException) {
-        Log.e(Tag, "playback error", error)
+        AppLog.e(Tag, "playback error", error)
         // A camera's server keeps only its last few seconds, so one network hiccup is enough to ask for a
         // segment that is gone. The stream itself is still there: go back to it at its live edge.
         if (streaming && isRecoverable(error)) {
@@ -283,7 +282,7 @@ class ReceiverPlayer(private val context: Context) {
     if (retries >= RetryDelaysMs.size) return false
     reconnecting = true
     main.postDelayed(reconnect, RetryDelaysMs[retries++])
-    Log.i(Tag, "reconnecting, attempt $retries: $why")
+    AppLog.i(Tag, "reconnecting, attempt $retries: $why")
     return true
   }
 
@@ -326,7 +325,7 @@ class ReceiverPlayer(private val context: Context) {
         else -> "IDLE"
       }
     if (state != lastLogged) {
-      Log.i(Tag, "status $state")
+      AppLog.i(Tag, "status $state")
       lastLogged = state
     }
     // A fresh load is IDLE for a moment; only an ending or a failure puts the cards back.

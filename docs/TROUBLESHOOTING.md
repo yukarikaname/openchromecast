@@ -48,11 +48,11 @@ a seek bar requires a known duration and `ACTION_SEEK_TO`.
 ## Where the logs are
 
 Desktop runs without a terminal write `openchromecast.log` and `openchromecast-mpv.log` in the platform
-temporary directory. For Android:
+temporary directory.
 
-```bash
-adb logcat -s OpenChromecast
-```
+On Android, open the app and tap **Export log** in the "This device" card to share or save
+`openchromecast.log` from the app's files directory. It carries both the Kotlin and the Rust receiver log.
+`adb logcat -s OpenChromecast` still works when adb is available, but the exported file is the complete one.
 
-Include the relevant log, sender app, operating system and media type in an issue. Remove credentials and other
-private material first.
+Include the relevant log, sender app and its version, receiver version, operating system and media type in
+an issue. Remove credentials and other private material first.

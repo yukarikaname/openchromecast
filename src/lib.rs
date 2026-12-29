@@ -53,13 +53,17 @@ pub fn acquire_single_instance_lock() -> Option<std::fs::File> {
     }
 }
 
-pub fn init_tracing(cli: &config::Cli) {
+fn tracing_filter(cli: &config::Cli) -> EnvFilter {
     let level = match cli.verbose {
         0 => "info",
         1 => "debug",
         _ => "trace",
     };
-    let filter = || EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(level));
+    EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(level))
+}
+
+pub fn init_tracing(cli: &config::Cli) {
+    let filter = tracing_filter(cli);
 
     // A tray app has no console. Launched the way a person launches it - by double-clicking - its output
     // goes nowhere at all, which is how a silent fall-back to a player that does nothing stayed invisible
@@ -71,13 +75,31 @@ pub fn init_tracing(cli: &config::Cli) {
     ) {
         (false, Some(file)) => {
             tracing_subscriber::fmt()
-                .with_env_filter(filter())
+                .with_env_filter(filter)
                 .with_writer(file)
                 .with_ansi(false)
                 .init();
         }
-        _ => tracing_subscriber::fmt().with_env_filter(filter()).init(),
+        _ => tracing_subscriber::fmt().with_env_filter(filter).init(),
     }
+}
+
+/// Android has no terminal, and the app's Kotlin side passes its files directory so the Rust log lands
+/// in the file the Export log action shares. The service can start and stop more than once per process.
+#[cfg(target_os = "android")]
+pub fn init_android_tracing(cli: &config::Cli, path: &std::path::Path) {
+    let Ok(file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    else {
+        return;
+    };
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(tracing_filter(cli))
+        .with_writer(file)
+        .with_ansi(false)
+        .try_init();
 }
 
 /// The file a run with no terminal writes its log to, next to mpv's own log.

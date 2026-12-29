@@ -49,6 +49,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,6 +58,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.yukarikaname.openchromecast.AppLog
 import io.github.yukarikaname.openchromecast.R
 import io.github.yukarikaname.openchromecast.ui.theme.OpenChromecastTheme
 
@@ -333,6 +335,7 @@ private fun AboutCard(
   onDeviceNameChange: (String) -> Unit,
 ) {
   var renaming by remember { mutableStateOf(false) }
+  val context = LocalContext.current
   Card(Modifier.fillMaxWidth()) {
     Column(
       Modifier.fillMaxWidth().padding(if (isTelevision) 24.dp else 16.dp),
@@ -348,7 +351,10 @@ private fun AboutCard(
           style = MaterialTheme.typography.titleMedium,
           fontSize = if (isTelevision) 24.sp else 20.sp,
         )
-        TextButton(onClick = { renaming = true }) { Text("Rename") }
+        Row {
+          TextButton(onClick = { AppLog.share(context) }) { Text("Export log") }
+          TextButton(onClick = { renaming = true }) { Text("Rename") }
+        }
       }
       Text(
         state.deviceName.ifEmpty { "${Build.MODEL} (${stringResource(R.string.app_name)})" },
