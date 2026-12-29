@@ -192,9 +192,11 @@ passive proxy for comparing the hand-written protobuf with a real device.
 
 ## Reporting issues
 
-Include your operating system, sender app, receiver log and a sample of the media type that fails. Please do
-not attach private Cast device certificates. Build/packaging issues belong here; protocol reports should say
-whether the same sender works with a real Chromecast.
+Please use the issue forms. Include your operating system, sender app and its version, receiver version, and
+the receiver log (Android: **Export log** in the app; desktop: `openchromecast.log` in the temporary
+directory). On Android, debug builds include protocol and TLS details in that log. Please do not attach
+private Cast device certificates. Build/packaging issues belong here; protocol reports should say whether
+the same sender works with a real Chromecast.
 
 ## License
 
