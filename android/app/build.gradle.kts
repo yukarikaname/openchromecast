@@ -23,8 +23,8 @@ android {
     applicationId = "io.github.yukarikaname.openchromecast"
     minSdk = 26
     targetSdk = 37
-    versionCode = 5
-    versionName = "1.3.0"
+    versionCode = 6
+    versionName = "1.3.1"
     // The receiver is built for the three ABIs build-rust.sh cross-compiles. Without this the bundle
     // also carries ABIs that a dependency ships libraries for (x86, and armv7 before build-rust.sh
     // built it), and Play would hand a device an APK whose libopenchromecast.so is not in it.
