@@ -94,6 +94,21 @@ if [[ -n "${MPV_BUNDLE_DIR:-}" && -d "$MPV_BUNDLE_DIR" ]]; then
   # whole tree so the binary's @executable_path/../lib rpath still resolves.
   mkdir -p "$APP/Contents/Resources/mpv"
   cp -R "$MPV_BUNDLE_DIR/." "$APP/Contents/Resources/mpv/"
+  # The Homebrew bottle is declared GPL-2.0-or-later or LGPL-2.1-or-later without pinning the
+  # variant, so the bundle carries both texts and a notice recording what was bundled (GPL/LGPL
+  # distribution requirements; see THIRD_PARTY.md in the repository).
+  cp licenses/GPL-2.0.txt licenses/LGPL-2.1.txt "$APP/Contents/Resources/mpv/"
+  mpv_version=$("$MPV_BUNDLE_DIR/bin/mpv" --version 2>/dev/null | head -1 || true)
+  cat > "$APP/Contents/Resources/mpv/THIRD-PARTY-NOTICES.txt" <<EOF
+mpv (${mpv_version:-unknown}) is bundled with this app, unmodified, as a separate program:
+OpenChromecast starts it as a subprocess and talks to it over an IPC socket; no mpv code is
+linked into OpenChromecast, whose own license (MIT) is unaffected by mpv's.
+
+mpv is free software; depending on the build variant it is distributed under the GNU General
+Public License version 2 (GPL-2.0.txt in this directory) or the GNU Lesser General Public
+License version 2.1 (LGPL-2.1.txt). Source: https://github.com/mpv-player/mpv - this build
+corresponds to the upstream release named above. Full notices: THIRD_PARTY.md in the repository.
+EOF
   echo ">> bundled mpv -> Contents/Resources/mpv/"
 fi
 

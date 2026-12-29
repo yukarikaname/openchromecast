@@ -198,7 +198,11 @@ whether the same sender works with a real Chromecast.
 
 ## License
 
-MIT. The bundled Windows mpv is GPL and ships as a separate component with its own license.
+MIT. The Windows and macOS packages bundle an unmodified mpv build, which is GPL (Windows) or
+GPL-or-LGPL (macOS); mpv runs as a separate process and no mpv code is linked into this project, so its
+license does not apply to OpenChromecast itself. The license texts and the full notices — including the
+Chromium (BSD-3) and AOSP (Apache-2.0) references — are in
+[THIRD_PARTY.md](THIRD_PARTY.md) and [licenses/](licenses/).
 
 ## Sponsor
 

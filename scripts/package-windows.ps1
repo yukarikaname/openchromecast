@@ -19,6 +19,20 @@ try {
   New-Item -ItemType Directory -Force dist/stage/mpv | Out-Null
   $mpvDir = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter mpv.exe -ErrorAction Stop | Select-Object -First 1).DirectoryName
   Get-ChildItem $mpvDir -File | Where-Object { $_.Name -ne 'mpv.pdb' } | Copy-Item -Destination dist/stage/mpv/
+  # The official Windows player build is mpv's GPL variant - the LGPL variant exists only for the
+  # libmpv library - so the package carries the GPL text and a notice beside the binary (GPL section 3).
+  Copy-Item licenses/GPL-2.0.txt dist/stage/mpv/
+  $mpvVersion = 'unknown'
+  try { $mpvVersion = (& dist/stage/mpv/mpv.exe --version | Select-Object -First 1) } catch { }
+  @"
+mpv ($mpvVersion) is bundled with this package, unmodified, as a separate program: OpenChromecast
+starts it as a subprocess and talks to it over an IPC socket; no mpv code is linked into
+OpenChromecast, whose own license (MIT) is unaffected by mpv's.
+
+mpv is free software distributed under the GNU General Public License version 2; the license text is
+GPL-2.0.txt in this directory. Source: https://github.com/mpv-player/mpv - this build corresponds to
+the upstream release named above. Full notices: THIRD_PARTY.md in the repository.
+"@ | Set-Content -Encoding utf8 dist/stage/mpv/THIRD-PARTY-NOTICES.txt
   Write-Host "Bundled mpv -> dist/stage/mpv/ ($mpvDir)"
 } catch {
   Write-Warning "Could not bundle mpv ($_) - artifact will rely on system mpv."

@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Android builds for armeabi-v7a.** The APK now carries a 32-bit ARM ABI alongside arm64-v8a and
+  x86_64, for the 32-bit phones, TVs and projectors that asked for one (issues #4, #6). Devices must run
+  Android 8 or newer — the app's minSdk — so very old ARMv7 devices still cannot install it.
+- **THIRD_PARTY.md and licenses/.** The release packages bundle an unmodified mpv build, which is
+  GPL-2.0 (the official Windows player build) or GPL-or-LGPL (the Homebrew bottle, which does not pin
+  the variant). The packages now carry the license texts and a notices file recording the bundled mpv
+  version beside the player, as GPL/LGPL distribution requires. The notices also attribute the Chromium
+  Cast protocol code this project's protocol layer was read against (BSD-3-Clause) and the Android
+  Studio template files the Android theme derives from (Apache-2.0).
+
+### Changed
+
+- The README installation table lists the Android APK, and its license section covers both bundled-mpv
+  platforms instead of Windows alone.
+
 ## [1.3.0](https://github.com/yukarikaname/openchromecast/releases/tag/v1.3.0) — 2026-12-24
 
 Android is versionCode 5 / versionName 1.3.0.
