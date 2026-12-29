@@ -19,7 +19,7 @@ AFTER = """### Downloads
 - **Windows:** x86_64 or ARM64 ZIP, with mpv bundled.
 - **macOS:** Apple Silicon app ZIP.
 - **Linux:** x86_64 and arm64 DEB/RPM.
-- **Android:** `openchromecast-android.apk` (arm64-v8a and x86_64){codes}.
+- **Android:** `openchromecast-android.apk` (arm64-v8a, armeabi-v7a and x86_64){codes}.
 
 ### Known limitations
 

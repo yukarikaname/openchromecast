@@ -42,7 +42,7 @@ For a signed release APK and AAB, put the upload-key properties in `android/keys
 android/release.sh
 ```
 
-The APK supports arm64-v8a and x86_64. The Android package is
+The APK supports arm64-v8a, armeabi-v7a and x86_64. The Android package is
 `io.github.yukarikaname.openchromecast`; its store display name is **OpenCast Receiver**.
 
 `android/publish.py` uploads an AAB, store text and images through Google Play's API. See

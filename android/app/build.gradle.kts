@@ -25,10 +25,10 @@ android {
     targetSdk = 37
     versionCode = 5
     versionName = "1.3.0"
-    // The receiver is only built for the two ABIs the NDK script cross-compiles. Without this the bundle
-    // still carries armeabi-v7a and x86, because a dependency ships them, and Play would hand a 32-bit device
-    // an APK whose libopenchromecast.so is not in it.
-    ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    // The receiver is built for the three ABIs build-rust.sh cross-compiles. Without this the bundle
+    // also carries ABIs that a dependency ships libraries for (x86, and armv7 before build-rust.sh
+    // built it), and Play would hand a device an APK whose libopenchromecast.so is not in it.
+    ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
   }
 
   signingConfigs {

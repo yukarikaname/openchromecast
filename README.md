@@ -12,16 +12,18 @@ see [Open Screen](https://chromium.googlesource.com/openscreen) for that.
 
 ## Installation
 
-Download the latest desktop build from [**GitHub Releases**](https://github.com/yukarikaname/openchromecast/releases/latest).
+Download the latest build from [**GitHub Releases**](https://github.com/yukarikaname/openchromecast/releases/latest).
 
 | Platform | Download | Playback |
 |---|---|---|
 | Windows | `windows-x86_64.zip` for Intel/AMD, `windows-arm64.zip` for Windows on ARM | mpv is bundled |
 | macOS | `macos-arm64.app.zip` for Apple Silicon | mpv is bundled when available |
 | Linux | `.deb` or `.rpm`, in x86_64 and arm64 variants | mpv is a dependency; VLC is recommended as an alternative |
+| Android | `openchromecast-android.apk` in arm64-v8a, armeabi-v7a and x86_64 | ExoPlayer, the device's own codecs |
 
 On Windows and macOS, unpack the archive and start OpenChromecast. On Linux, install the package with your
-package manager. The app lives in the **system tray**, not in a terminal window.
+package manager. The app lives in the **system tray**, not in a terminal window. On Android, install the APK
+and turn on **Receiver**; the phone then appears in Cast senders on the same network.
 
 Right-click the tray icon to:
 
@@ -32,8 +34,9 @@ Right-click the tray icon to:
 Changing the name saves it and restarts the receiver, disconnecting any active cast. A command-line
 `--friendly-name` takes precedence for that launch and disables the menu editor.
 
-For an Android APK/AAB, see [Building](docs/BUILDING.md#android). The Android interface provides the same
-receiver-name choice and a **Start with OS** switch. That switch defaults off on phones and on for televisions.
+For building the Android app from source, or for an AAB, see [Building](docs/BUILDING.md#android). The Android
+interface provides the same receiver-name choice and a **Start with OS** switch. That switch defaults off on
+phones and on for televisions.
 
 ## Sending as well as receiving
 
