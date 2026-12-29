@@ -31,6 +31,7 @@ pub extern "system" fn Java_io_github_yukarikaname_openchromecast_ReceiverServic
     device_id: JString,
     player: JObject,
     log_path: JString,
+    verbose: jboolean,
 ) -> jboolean {
     env.with_env(|env| -> jni::errors::Result<jboolean> {
         let name: String = name
@@ -58,9 +59,10 @@ pub extern "system" fn Java_io_github_yukarikaname_openchromecast_ReceiverServic
             "--device-id".to_string(),
             device_id,
         ];
-        let Ok(cli) = crate::config::Cli::try_parse_from(&args) else {
+        let Ok(mut cli) = crate::config::Cli::try_parse_from(&args) else {
             return Ok(JNI_FALSE);
         };
+        cli.verbose = u8::from(verbose);
         crate::init_android_tracing(&cli, std::path::Path::new(&log_path));
 
         // The player is Kotlin's, because Android has no mpv to spawn: the receiver talks to it through the

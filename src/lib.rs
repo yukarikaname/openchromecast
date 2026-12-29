@@ -93,7 +93,8 @@ pub fn init_console_tracing(cli: &config::Cli) {
 }
 
 /// Android has no terminal, and the app's Kotlin side passes its files directory so the Rust log lands
-/// in the file the Export log action shares. The service can start and stop more than once per process.
+/// in the file the Export log action shares. Debug builds pass `-v` for protocol and TLS details; the
+/// service can start and stop more than once per process.
 #[cfg(target_os = "android")]
 pub fn init_android_tracing(cli: &config::Cli, path: &std::path::Path) {
     let Ok(file) = std::fs::OpenOptions::new()

@@ -60,13 +60,11 @@ body:
     attributes:
       label: Receiver log
       description: |
-        Attach or paste the receiver log. On Android, open the app and tap **Export log** in the
-        "This device" card, then share or save the file and drag it here. On desktop, attach
-        `openchromecast.log` from the platform temporary directory (see Troubleshooting).
-        Remove credentials before uploading.
+        Attach or paste the receiver log. On Android, tap **Export log** in the "This device" card and
+        drag the file here. On desktop, launch with `RUST_LOG=debug` and attach `openchromecast.log` from
+        the platform temporary directory, or run `openchromecast --no-tray -vv` from a terminal. Remove
+        credentials before uploading.
       placeholder: Attach the exported log file here, or paste the relevant lines.
-    validations:
-      required: true
 
   - type: textarea
     id: what-happened

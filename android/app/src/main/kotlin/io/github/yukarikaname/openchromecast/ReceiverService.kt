@@ -87,7 +87,14 @@ class ReceiverService : Service() {
 
     val preferences = ReceiverPreferences(application)
     running =
-      nativeStart(Port, preferences.receiverName(), preferences.deviceId, player, AppLog.file.absolutePath)
+      nativeStart(
+        Port,
+        preferences.receiverName(),
+        preferences.deviceId,
+        player,
+        AppLog.file.absolutePath,
+        BuildConfig.DEBUG,
+      )
     runningState.value = running
     // Android 15 forbids launching a mediaPlayback service from BOOT_COMPLETED. Advertising is a
     // connectedDevice service; update() adds mediaPlayback only when a sender supplies media.
@@ -237,6 +244,7 @@ class ReceiverService : Service() {
       deviceId: String,
       player: Any,
       logPath: String,
+      verbose: Boolean,
     ): Boolean
 
     /** Stop it and wait for its thread. */
