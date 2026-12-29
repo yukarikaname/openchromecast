@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest an improvement that fits a Cast receiver.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Scope note:** this project is a Chromecast receiver and a small sender CLI. Support for stock
+        Google Cast apps (YouTube, Spotify, Chrome, Google Home) requires Google's factory-provisioned
+        device certificates and is not something this project can add. DRM playback and screen mirroring
+        are also out of scope. See the
+        [FAQ](https://github.com/yukarikaname/openchromecast#faq--please-read).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the use case, which sender and device you use, and why the current behavior is not enough.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should change, on which side (Android app, desktop receiver, sender CLI, protocol)?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives tried
+      description: Any workaround or other project that already handles this.
+    validations:
+      required: false

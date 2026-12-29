@@ -1,0 +1,86 @@
+name: Bug report
+description: Report a crash, a playback failure or a protocol problem.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you open this issue:** stock Google Cast apps — YouTube, Spotify, Chrome, Google Home
+        and other apps built on Google's proprietary Cast SDK — cannot discover or cast to this receiver.
+        They require a factory-provisioned device certificate that a self-signed receiver does not have.
+        This is a known limitation, not a bug — please do not open an issue for it. See
+        [Troubleshooting](https://github.com/yukarikaname/openchromecast/blob/main/docs/TROUBLESHOOTING.md#youtube-or-google-home-refuses-the-connection).
+        Use VLC, go2tv, pychromecast or the bundled `openchromecast` CLI instead.
+
+        Search existing issues before filing, and remove credentials or tokens from any log you attach.
+
+  - type: dropdown
+    id: sender
+    attributes:
+      label: Sender app
+      description: The app that sent the cast. If it is not in this list, see the warning above.
+      options:
+        - VLC
+        - go2tv
+        - openchromecast CLI
+        - pychromecast
+        - Other (not YouTube / Spotify / Chrome / Google Home)
+    validations:
+      required: true
+
+  - type: input
+    id: sender-version
+    attributes:
+      label: Sender app version
+      description: The affected sender app's version (for example VLC 3.6.4, go2tv 1.16, or Python and pychromecast versions).
+      placeholder: e.g. VLC 3.6.4
+    validations:
+      required: true
+
+  - type: input
+    id: receiver-build
+    attributes:
+      label: OpenChromecast version or build artifact
+      description: The release version (for example 1.3.1), or a link to the GitHub Actions run or artifact you installed.
+      placeholder: e.g. 1.3.1, or https://github.com/yukarikaname/openchromecast/actions/runs/...
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Operating system and version, or Android device model and Android version (for example Pixel 7 Pro, Android 13).
+      placeholder: e.g. Windows 11, macOS 15, Ubuntu 24.04, Pixel 7 Pro / Android 13
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Receiver log
+      description: |
+        Attach or paste the receiver log. On Android, open the app and tap **Export log** in the
+        "This device" card, then share or save the file and drag it here. On desktop, attach
+        `openchromecast.log` from the platform temporary directory (see Troubleshooting).
+        Remove credentials before uploading.
+      placeholder: Attach the exported log file here, or paste the relevant lines.
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what happened, and what you expected instead. Include the sender steps that reproduce it.
+      placeholder: Steps, actual result, expected result.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: not-proprietary-sender
+    attributes:
+      label: Confirmation
+      options:
+        - label: This is not a report that YouTube, Spotify, Chrome or Google Home cannot see the receiver.
+          required: true

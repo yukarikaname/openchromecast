@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Chrome / Spotify / YouTube / Google Home cannot see the receiver
+    url: https://github.com/yukarikaname/openchromecast/blob/main/docs/TROUBLESHOOTING.md#youtube-or-google-home-refuses-the-connection
+    about: Stock Google Cast apps use Google's proprietary Cast SDK and require a factory-provisioned device certificate. VLC, go2tv and the openchromecast CLI work.
