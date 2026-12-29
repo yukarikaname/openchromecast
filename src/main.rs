@@ -10,13 +10,14 @@ use anyhow::Result;
 use std::sync::Arc;
 use tokio::sync::Notify;
 
-use openchromecast::{acquire_single_instance_lock, config, init_tracing, run_receiver};
+use openchromecast::{
+    acquire_single_instance_lock, config, init_console_tracing, init_tracing, run_receiver,
+};
 
 fn main() -> Result<()> {
     let mut cli = config::parse();
     let name_editable = cli.friendly_name.is_none();
     settings::apply_saved_name(&mut cli);
-    init_tracing(&cli);
     if let Some(path) = &cli.dump_icon {
         // Packaging helper: render the app icon to a PNG and exit (no GUI).
         crate::tray::write_icon_png(path)?;
@@ -31,9 +32,11 @@ fn main() -> Result<()> {
     // A sender command is a one-shot client, not this machine's receiver: it must work while the
     // receiver is running, so it runs before the single-instance guard and never opens a tray.
     if let Some(command) = cli.command.clone() {
+        init_console_tracing(&cli);
         let rt = tokio::runtime::Runtime::new()?;
         return rt.block_on(openchromecast::sender::run(command));
     }
+    init_tracing(&cli);
 
     // Single-instance guard (after the packaging helpers so they always run).
     let _lock = match acquire_single_instance_lock() {

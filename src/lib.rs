@@ -84,6 +84,14 @@ pub fn init_tracing(cli: &config::Cli) {
     }
 }
 
+/// A one-shot sender command writes to the console, never to the receiver's log file: running it from
+/// a script would otherwise truncate the log of the running receiver.
+pub fn init_console_tracing(cli: &config::Cli) {
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_filter(cli))
+        .init();
+}
+
 /// Android has no terminal, and the app's Kotlin side passes its files directory so the Rust log lands
 /// in the file the Export log action shares. The service can start and stop more than once per process.
 #[cfg(target_os = "android")]
@@ -122,6 +130,15 @@ pub async fn run_receiver(cli: config::Cli, shutdown: Arc<Notify>) -> Result<()>
 
     // What a Cast picker will show. The computer's own name unless the run said otherwise.
     let friendly_name = cli.friendly_name.clone().unwrap_or_else(computer_name);
+    info!(
+        "OpenChromecast {} on {} ({}): name '{}', model '{}', port {}",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        friendly_name,
+        cli.model,
+        cli.port
+    );
 
     // --- Device identity (signing key + TLS certificate) ---
     let identity = crypto::Identity::load_or_generate(cli.cert.as_deref(), cli.key.as_deref())

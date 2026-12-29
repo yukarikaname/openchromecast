@@ -7,6 +7,9 @@
 - **Android log export.** Android's Rust receiver logs now go to a file beside the Kotlin logs instead of
   being dropped without a subscriber. The "This device" card has an **Export log** action that shares the
   combined log through the system chooser, and issue templates ask for it with the sender version.
+  The log starts with the app and Android versions and the device model; the Rust receiver records its
+  version, OS and architecture on desktop too. Sender CLI commands log to the console instead of
+  truncating the running receiver's log file.
 
 Android is versionCode 6 / versionName 1.3.1.
 
